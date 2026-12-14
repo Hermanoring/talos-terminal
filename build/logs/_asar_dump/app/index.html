@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="MARGIN CALL · TALOS —— 塔罗斯轨道交易所 · 保证金交易实验终端">
+<title>MARGIN CALL · TALOS</title>
+<link rel="stylesheet" href="css/mc-theme.css">
+<link rel="stylesheet" href="css/mc-app.css">
+</head>
+<body class="mc">
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     启动层：splash.svg 铺满 16:9，2.2s 进度条后由 app.js 收起
+     ══════════════════════════════════════════════════════════════════════ -->
+<div class="mc-boot" id="mc-boot" role="status" aria-label="正在接入塔罗斯交易所">
+  <div class="mc-boot__art"></div>
+  <div class="mc-boot__pct" id="mc-boot-pct">INITIALIZING · TALOS-II</div>
+  <div class="mc-boot__bar"><i></i></div>
+</div>
+
+<div class="mc-app">
+
+  <!-- ───────────────────────────── 左侧 rail：13 个页面 ─────────────────── -->
+  <aside class="mc-rail" aria-label="主导航">
+    <div class="mc-rail__brand">
+      <span class="mc-rail__mark"></span>
+      <span class="mc-rail__name">TALOS-II</span>
+    </div>
+
+    <nav class="mc-rail__nav" id="mc-rail-nav">
+      <button class="mc-rail__btn on" type="button" data-page="overview" title="总览 · OVERVIEW" aria-label="总览"><span class="mc-rail__ico">▦</span><span class="mc-rail__label">总览</span></button>
+      <button class="mc-rail__btn" type="button" data-page="market" title="行情 · MARKET" aria-label="行情"><span class="mc-rail__ico">▤</span><span class="mc-rail__label">行情</span></button>
+      <button class="mc-rail__btn" type="button" data-page="trade" title="交易台 · TRADE DESK" aria-label="交易台"><span class="mc-rail__ico">⇄</span><span class="mc-rail__label">交易</span></button>
+      <button class="mc-rail__btn" type="button" data-page="positions" title="持仓 · POSITIONS" aria-label="持仓"><span class="mc-rail__ico">▣</span><span class="mc-rail__label">持仓</span></button>
+      <button class="mc-rail__btn" type="button" data-page="risk" title="风控 · RISK" aria-label="风控"><span class="mc-rail__ico">△</span><span class="mc-rail__label">风控</span><span class="mc-rail__badge" id="mc-risk-badge" hidden>!</span></button>
+      <button class="mc-rail__btn" type="button" data-page="bank" title="银行 · BANK" aria-label="银行"><span class="mc-rail__ico">▥</span><span class="mc-rail__label">银行</span></button>
+      <button class="mc-rail__btn" type="button" data-page="insurance" title="保险 · INSURANCE" aria-label="保险"><span class="mc-rail__ico">◈</span><span class="mc-rail__label">保险</span></button>
+      <button class="mc-rail__btn" type="button" data-page="supply" title="供应链 · SUPPLY" aria-label="供应链"><span class="mc-rail__ico">⬢</span><span class="mc-rail__label">供应链</span></button>
+      <button class="mc-rail__btn" type="button" data-page="company" title="公司 · COMPANIES" aria-label="公司"><span class="mc-rail__ico">▩</span><span class="mc-rail__label">公司</span></button>
+      <button class="mc-rail__btn" type="button" data-page="news" title="消息 · NEWS" aria-label="消息"><span class="mc-rail__ico">✉</span><span class="mc-rail__label">消息</span><span class="mc-rail__badge" id="mc-news-badge" hidden>0</span></button>
+      <button class="mc-rail__btn" type="button" data-page="journal" title="日志 · JOURNAL" aria-label="日志"><span class="mc-rail__ico">☰</span><span class="mc-rail__label">日志</span></button>
+      <button class="mc-rail__btn" type="button" data-page="rank" title="评级 · RATING" aria-label="评级"><span class="mc-rail__ico">★</span><span class="mc-rail__label">评级</span></button>
+      <button class="mc-rail__btn" type="button" data-page="settings" title="设置 · SETTINGS" aria-label="设置"><span class="mc-rail__ico">⚙</span><span class="mc-rail__label">设置</span></button>
+    </nav>
+
+    <div class="mc-rail__spacer"></div>
+    <div class="mc-rail__ft">
+      <span id="mc-rail-day">D001</span><br>
+      <span class="mc-rail__ver" id="mc-ver">0.1.0-EXP</span>
+    </div>
+  </aside>
+
+  <!-- ───────────────────────────── 顶栏 ─────────────────────────────────── -->
+  <header class="mc-top" id="top">
+    <div class="mc-top__title"><b>MARGIN CALL</b><span>TALOS-II</span></div>
+    <div class="mc-top__crumbs">轨道终端 <i>/</i> <span id="mc-crumb">总览</span> <i>/</i> <span id="mc-session">SESSION 01</span></div>
+    <div class="mc-top__spacer"></div>
+
+    <div class="mc-stat"><span class="mc-stat__l">净值</span><b id="mc-equity">—</b></div>
+    <div class="mc-stat" id="mc-pnl-stat"><span class="mc-stat__l">日变动</span><b id="mc-pnl">—</b></div>
+    <div class="mc-stat mc-stat--hot" id="mc-margin-stat"><span class="mc-stat__l">保证金占用</span><b id="mc-margin">—</b></div>
+
+    <div class="mc-top__seg" id="top-speed" title="连续推进速度">
+      <button type="button" data-speed="1" class="on">1×</button>
+      <button type="button" data-speed="4">4×</button>
+      <button type="button" data-speed="0">⏸</button>
+    </div>
+
+    <div class="mc-top__seg tbx-hud" id="tbx-hud">
+      <i class="tbx-lamp" data-state="run" title="行情链路"></i>
+      <i class="tbx-lamp" data-state="pass" title="结算就绪"></i>
+      <span class="tbx-clock"><b id="stats">D001</b> · <span id="mc-tod">09:00</span></span>
+      <button class="tbx-fx" id="btn-fx" type="button" data-on="0" data-level="0" title="视效档 0 · 点击切换 (F2)">FX</button>
+    </div>
+
+    <div class="mc-top__acts">
+      <button class="mc-btn mc-btn--ghost mc-btn--sm" id="btn-msg" type="button" title="消息中心 (M)">消息<span class="mc-badge-n" id="mc-unread">0</span></button>
+      <button class="mc-btn mc-btn--ghost mc-btn--sm" id="btn-settings" type="button" title="设置 (S)">设置</button>
+      <button class="mc-btn mc-btn--sm" id="btn-save" type="button" title="存档 (Ctrl+S)">存档</button>
+      <button class="mc-btn mc-btn--primary mc-btn--sm" id="btn-next" type="button" title="推进一日 (Enter)">推进一日</button>
+    </div>
+  </header>
+
+  <!-- ───────────────────────────── 主区：13 个页面 ──────────────────────── -->
+  <main class="mc-main" id="mc-main">
+
+    <section class="mc-page on" id="page-overview" aria-labelledby="hd-overview">
+      <div class="mc-page__hd">
+        <h2 id="hd-overview">总览</h2>
+        <span class="mc-sub">OVERVIEW · TALOS-II 轨道交易所</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="go" data-page="news">晨报</button>
+          <button class="mc-btn mc-btn--sm mc-btn--primary" type="button" data-act="step">推进一日</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="overview" id="pane-overview"></div>
+    </section>
+
+    <section class="mc-page" id="page-market" aria-labelledby="hd-market">
+      <div class="mc-page__hd">
+        <h2 id="hd-market">行情</h2>
+        <span class="mc-sub">MARKET · 24 支标的 · 60 档盘口</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="refresh">刷新</button>
+          <button class="mc-btn mc-btn--sm" type="button" data-act="go" data-page="trade">去交易台</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="market" id="pane-market"></div>
+    </section>
+
+    <section class="mc-page" id="page-trade" aria-labelledby="hd-trade">
+      <div class="mc-page__hd">
+        <h2 id="hd-trade">交易台</h2>
+        <span class="mc-sub">DESK-01 · 市价 / 限价 · T+0</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="go" data-page="risk">风控</button>
+          <button class="mc-btn mc-btn--sm" type="button" data-act="go" data-page="positions">持仓</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="trade" id="pane-trade"></div>
+    </section>
+
+    <section class="mc-page" id="page-positions" aria-labelledby="hd-positions">
+      <div class="mc-page__hd">
+        <h2 id="hd-positions">持仓</h2>
+        <span class="mc-sub">POSITIONS · 逐笔盯市</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="go" data-page="trade">加仓</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="positions" id="pane-positions"></div>
+    </section>
+
+    <section class="mc-page" id="page-risk" aria-labelledby="hd-risk">
+      <div class="mc-page__hd">
+        <h2 id="hd-risk">风控</h2>
+        <span class="mc-sub">RISK · 维持线 4% · 追保 6h / 强平 3h</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="print">打印</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="risk" id="pane-risk"></div>
+    </section>
+
+    <section class="mc-page" id="page-bank" aria-labelledby="hd-bank">
+      <div class="mc-page__hd">
+        <h2 id="hd-bank">银行</h2>
+        <span class="mc-sub">BANK · 存款 / 信用 / 资本充足</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="print">对账单</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="bank" id="pane-bank"></div>
+    </section>
+
+    <section class="mc-page" id="page-insurance" aria-labelledby="hd-insurance">
+      <div class="mc-page__hd">
+        <h2 id="hd-insurance">保险</h2>
+        <span class="mc-sub">INSURANCE · 8 类保单 · 未投保冲击 −15 健康</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="go" data-page="news">看事件</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="insurance" id="pane-insurance"></div>
+    </section>
+
+    <section class="mc-page" id="page-supply" aria-labelledby="hd-supply">
+      <div class="mc-page__hd">
+        <h2 id="hd-supply">供应链</h2>
+        <span class="mc-sub">SUPPLY · 3 链 13 品 · 产能利用率</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="refresh">刷新</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="supply" id="pane-supply"></div>
+    </section>
+
+    <section class="mc-page" id="page-company" aria-labelledby="hd-company">
+      <div class="mc-page__hd">
+        <h2 id="hd-company">公司</h2>
+        <span class="mc-sub">COMPANIES · 12 家上市 · 财报 / 股息</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="refresh">刷新</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="company" id="pane-company"></div>
+    </section>
+
+    <section class="mc-page" id="page-news" aria-labelledby="hd-news">
+      <div class="mc-page__hd">
+        <h2 id="hd-news">消息</h2>
+        <span class="mc-sub">NEWS · 事件驱动 · 情绪衰减 20%/日</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="readall">全部已读</button>
+          <button class="mc-btn mc-btn--sm" type="button" data-act="openmsg">消息中心</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="news" id="pane-news"></div>
+    </section>
+
+    <section class="mc-page" id="page-journal" aria-labelledby="hd-journal">
+      <div class="mc-page__hd">
+        <h2 id="hd-journal">日志</h2>
+        <span class="mc-sub">JOURNAL · 唯一写入通道 MC.events.push</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="print">打印</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="journal" id="pane-journal"></div>
+    </section>
+
+    <section class="mc-page" id="page-rank" aria-labelledby="hd-rank">
+      <div class="mc-page__hd">
+        <h2 id="hd-rank">评级</h2>
+        <span class="mc-sub">RATING · 7 档声誉 · 净值 35% / 收益 25% / 回撤 25% / 胜率 15%</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="refresh">刷新</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="rank" id="pane-rank"></div>
+    </section>
+
+    <section class="mc-page" id="page-settings" aria-labelledby="hd-settings">
+      <div class="mc-page__hd">
+        <h2 id="hd-settings">设置</h2>
+        <span class="mc-sub">SETTINGS · 0.1.0-EXP</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="opensettings">快捷弹窗</button>
+          <button class="mc-btn mc-btn--sm mc-btn--primary" type="button" data-act="savesettings">保存设置</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="settings" id="pane-settings"></div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     遮罩层：设置弹窗 / 消息中心 / 存档袖 / 通用确认框
+     ══════════════════════════════════════════════════════════════════════ -->
+<div class="mc-scrim" id="mc-scrim" role="dialog" aria-modal="true" aria-label="终端面板">
+
+  <!-- 设置弹窗 -->
+  <div class="mc-dialog mc-dialog--wide" id="dlg-settings" hidden>
+    <div class="mc-dialog__hd">
+      <b>终端设置</b>
+      <span class="mc-tag mc-tag--steel" id="dlg-ver">0.1.0-EXP</span>
+      <span class="mc-spacer"></span>
+      <button class="mc-dialog__x" type="button" data-act="close" aria-label="关闭">×</button>
+    </div>
+    <div class="mc-dialog__bd">
+      <div class="mc-grid mc-grid--gap-sm">
+        <div class="mc-span-6 mc-stack mc-stack--tight">
+          <div class="mc-sec"><b>运行</b><span class="mc-spacer"></span><span>RUNTIME</span></div>
+          <label class="mc-switch"><input type="checkbox" data-set="autosave"><span>每 5 日自动存档</span></label>
+          <label class="mc-switch"><input type="checkbox" data-set="confirmOrder"><span>下单前二次确认</span></label>
+          <label class="mc-switch"><input type="checkbox" data-set="soundOn"><span>回合提示音</span></label>
+          <div class="mc-field">
+            <label class="mc-field__l" for="set-lev">默认杠杆</label>
+            <select class="mc-select" id="set-lev" data-set="defaultLeverage">
+              <option value="1">1× 无杠杆</option>
+              <option value="2">2×</option>
+              <option value="3">3×</option>
+              <option value="5">5×</option>
+            </select>
+            <span class="mc-field__hint">上限 5×（MC.CONST.MAX_LEVERAGE）</span>
+          </div>
+        </div>
+        <div class="mc-span-6 mc-stack mc-stack--tight">
+          <div class="mc-sec"><b>存档槽</b><span class="mc-spacer"></span><span>SLOTS</span></div>
+          <div id="dlg-slots" class="mc-stack mc-stack--tight"></div>
+          <div class="mc-rule mc-rule--dash"></div>
+          <div class="mc-row mc-row--between">
+            <span class="mc-dim mc-fs-11">引擎版本</span>
+            <span class="mc-mono mc-fs-11" id="dlg-engine-ver">0.1.0-exp</span>
+          </div>
+          <div class="mc-row mc-row--between">
+            <span class="mc-dim mc-fs-11">标的 / 公司 / 事件</span>
+            <span class="mc-mono mc-fs-11" id="dlg-counts">24 / 12 / 61</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mc-dialog__ft">
+      <button class="mc-btn mc-btn--sm mc-btn--danger" type="button" data-act="newgame">重开新局</button>
+      <span class="mc-spacer"></span>
+      <button class="mc-btn mc-btn--sm" type="button" data-act="close">关闭</button>
+      <button class="mc-btn mc-btn--sm mc-btn--primary" type="button" data-act="savesettings">应用</button>
+    </div>
+  </div>
+
+  <!-- 消息中心 -->
+  <div class="mc-dialog mc-dialog--wide" id="dlg-msg" hidden>
+    <div class="mc-dialog__hd">
+      <b>消息中心</b>
+      <span class="mc-tag mc-tag--hazard" id="msg-unread-tag">0 未读</span>
+      <span class="mc-spacer"></span>
+      <button class="mc-dialog__x" type="button" data-act="close" aria-label="关闭">×</button>
+    </div>
+    <div class="mc-dialog__bd">
+      <nav class="mc-tabs" id="msg-tabs">
+        <button class="mc-tabs__btn on" type="button" data-msg-tab="news">消息</button>
+        <button class="mc-tabs__btn" type="button" data-msg-tab="log">记录</button>
+        <button class="mc-tabs__btn" type="button" data-msg-tab="cal">日程</button>
+      </nav>
+      <div class="mc-stack mc-stack--tight" id="msg-list"></div>
+    </div>
+    <div class="mc-dialog__ft">
+      <button class="mc-btn mc-btn--sm" type="button" data-act="readall">全部已读</button>
+      <span class="mc-spacer"></span>
+      <button class="mc-btn mc-btn--sm" type="button" data-act="go" data-page="news" data-close="1">去消息页</button>
+      <button class="mc-btn mc-btn--sm mc-btn--primary" type="button" data-act="close">关闭</button>
+    </div>
+  </div>
+
+  <!-- 存档袖 -->
+  <div class="mc-dialog" id="dlg-save" hidden>
+    <div class="mc-dialog__hd">
+      <b>存档袖</b>
+      <span class="mc-spacer"></span>
+      <button class="mc-dialog__x" type="button" data-act="close" aria-label="关闭">×</button>
+    </div>
+    <div class="mc-dialog__bd">
+      <p class="mc-dim mc-fs-11">存档键：mc.talos.0.1.0-exp.&lt;slot&gt; · 含 sha256 校验与版本迁移</p>
+      <div class="mc-rule mc-rule--dash"></div>
+      <div id="save-slots" class="mc-stack mc-stack--tight"></div>
+    </div>
+    <div class="mc-dialog__ft">
+      <span class="mc-spacer"></span>
+      <button class="mc-btn mc-btn--sm" type="button" data-act="close">关闭</button>
+    </div>
+  </div>
+
+  <!-- 通用确认框容器（confirm 时填充） -->
+  <div id="dlg-confirm"></div>
+</div>
+
+<!-- 浮层宿主：提示 / toast -->
+<div id="mc-toast-host" class="mc-toast-stack" aria-live="polite" aria-atomic="false"></div>
+<div id="mc-tip-host">
+  <div class="mc-tip mc-tip--wide" id="mc-tip"></div>
+</div>
+
+<!-- 15 个脚本，顺序冻结（docs/endfield-arch.md §10.2） -->
+<script src="js/rng.js"></script>
+<script src="js/hash.js"></script>
+<script src="js/data.js"></script>
+<script src="js/events.js"></script>
+<script src="js/market.js"></script>
+<script src="js/trade.js"></script>
+<script src="js/finance.js"></script>
+<script src="js/insurance.js"></script>
+<script src="js/supply.js"></script>
+<script src="js/score.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/terminal-fx.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/pages.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

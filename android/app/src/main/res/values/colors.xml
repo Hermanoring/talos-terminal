@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- TALOS 主题：启动黑场与 mc-bg 令牌一致，图标底色同色（自适应图标背景层） -->
+    <color name="bg">#FF0B0B0A</color>
+    <color name="ic_bg">#FF0B0B0A</color>
+    <color name="hazard">#FFF2C024</color>
+    <color name="bone">#FFE8E2D0</color>
+    <color name="alert">#FFC8452F</color>
+</resources>

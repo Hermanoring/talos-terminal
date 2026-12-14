@@ -1,0 +1,85 @@
+{
+  "asar": "D:\\EndfieldMC\\desktop\\dist\\win-unpacked\\resources\\app.asar",
+  "bytes": 2494856,
+  "entries": 52,
+  "checks": 15,
+  "passed": 15,
+  "failed": 0,
+  "items": [
+    {
+      "name": "app/index.html 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "index.html 含 \"MARGIN CALL\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "index.html 含 \"TALOS\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rail 页面按钮 13 个",
+      "ok": true,
+      "detail": "mc-rail__btn 命中 13"
+    },
+    {
+      "name": "脚本 15 个",
+      "ok": true,
+      "detail": "script src 命中 15"
+    },
+    {
+      "name": "app/js/app.js 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/js/engine.js 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/js/pages.js 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/js/ui.js 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/js/data.js 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/css/mc-theme.css 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/css/mc-app.css 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/assets/splash.svg 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/docs/*.md ≥ 5",
+      "ok": true,
+      "detail": "实际 5 个"
+    },
+    {
+      "name": "无 Baker 包名残留",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

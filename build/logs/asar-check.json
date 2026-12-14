@@ -1,0 +1,103 @@
+{
+  "asar": "D:\\EndfieldMC\\desktop\\dist\\win-unpacked\\resources\\app.asar",
+  "bytes": 2787470,
+  "entries": 59,
+  "docs": 11,
+  "qaReportBytes": 37098,
+  "indexSha256": "d728cf3a2ab46f52a1bbc994eea0e932c6061f4029784b2e29f81f895747e99a",
+  "checks": 18,
+  "passed": 18,
+  "failed": 0,
+  "items": [
+    {
+      "name": "app/index.html 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "index.html 含 \"MARGIN CALL\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "index.html 含 \"TALOS\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rail 页面按钮 13 个",
+      "ok": true,
+      "detail": "mc-rail__btn 命中 13"
+    },
+    {
+      "name": "脚本 16 个",
+      "ok": true,
+      "detail": "script src 命中 16"
+    },
+    {
+      "name": "app/js/app.js 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/js/engine.js 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/js/chart.js 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/js/pages.js 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/js/ui.js 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/js/data.js 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/css/mc-theme.css 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/css/mc-app.css 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/assets/splash.svg 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/docs/*.md ≥ 11",
+      "ok": true,
+      "detail": "实际 11 个"
+    },
+    {
+      "name": "app/docs/qa-report.md 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "app/docs/qa-report.md 与源文件同尺寸",
+      "ok": true,
+      "detail": "37098 vs 37098"
+    },
+    {
+      "name": "无 Baker 包名残留",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "talos-margin-call",
+  "productName": "TalosMarginCall",
+  "version": "0.1.0-exp",
+  "description": "MARGIN CALL · TALOS — 塔罗斯轨道交易所 · 保证金交易实验终端",
+  "main": "main.js",
+  "author": "Meridian / TALOS",
+  "license": "MIT",
+  "private": true
+}

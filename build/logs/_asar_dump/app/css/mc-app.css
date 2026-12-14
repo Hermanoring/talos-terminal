@@ -1,0 +1,61 @@
+@charset "UTF-8";
+/* ═══════════════════════════════════════════════════════════════════════════
+   MARGIN CALL · TALOS — app/css/mc-app.css
+   UI 补丁层：只补 mc-theme.css 未覆盖的三处装配位，不新增组件、不覆盖既有组件。
+   ① 深色表单控件（主题只在 print 里声明 color-scheme:light，屏幕上需 dark）
+   ② 全局提示浮层宿主（.mc-tip 是绝对定位，需要一个贴锚点的零尺寸宿主）
+   ③ rail 导航在 13 项 + 矮视口下的滚动兜底
+   禁止在此文件改写 mc-theme.css 的既有规则（叠加式覆盖仅限以上三处）。
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ① 屏幕深色 / 打印由 mc-theme.css 的 html{color-scheme:light!important} 接管 */
+:root { color-scheme: dark; }
+
+/* ② 提示浮层宿主：由 ui.js 把 left/top 设到锚点元素的左下角 */
+#mc-tip-host {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 80;
+  pointer-events: none;
+}
+/* .mc-tip 默认 top:100%，在零尺寸宿主里会跑到锚点下方 9px 之外；
+   这里把 top/left 归零，宿主坐标即箭头落点（定位方式保持主题的 absolute） */
+#mc-tip-host > .mc-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  /* 程序化提示（点一下出、2.6s 消失）不需要淡入：省掉 120ms 过渡，
+     也避免 headless/自动化环境不推进 transition 时读到 opacity:0 */
+  transition: none;
+}
+
+/* ③ 13 个导航项在矮视口下可滚动，且不与底部版本块抢高度 */
+.mc-rail__nav {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* toast 宿主：主题已给 top/right，这里只保证不挡住顶栏右侧按钮的点击判定 */
+#mc-toast-host { max-width: min(360px, calc(100vw - 32px)); }
+
+/* ④ 图表框高度收敛：主题 .mc-chart 只有 min-height，而 canvas 是 width/height:100%；
+   在 auto 高度父级上百分比退化为 auto → 回落到 canvas 的 height 属性。
+   drawSpark 又按 clientHeight×dpr 回写属性，内在高度反哺父级 —— 每渲染一次就长高
+   （1600×1100 实测 180 → 351px，图表把首屏撑满）。给框一个确定高度、用网格分行，
+   canvas 的 100% 才有依据，属性变化不再影响布局。 */
+.mc-chart {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 240px;
+}
+.mc-chart > canvas { min-height: 0; }
+/* ⑤ 未读角标归零时隐藏：主题的 .mc-badge-n / .mc-rail__badge 写了 display:inline-flex，
+   会盖掉 UA 的 [hidden] 规则，于是「0 未读」仍显示红圆 0。这里只补 hidden 语义，
+   不改角标任何视觉（尺寸/配色/位置全部仍由 mc-theme.css 决定）。 */
+.mc-badge-n[hidden],
+.mc-rail__badge[hidden] { display: none !important; }

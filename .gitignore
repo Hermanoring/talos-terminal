@@ -1,0 +1,11 @@
+﻿node_modules/
+dist*/
+desktop/app/
+desktop/out/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/*.jks
+*.log
+shot-ef/

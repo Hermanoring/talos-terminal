@@ -1,0 +1,368 @@
+@charset "UTF-8";
+/* ═══════════════════════════════════════════════════════════════════════════
+   MARGIN CALL · TALOS — app/css/mc-app.css
+   UI 补丁层：只补 mc-theme.css 未覆盖的三处装配位，不新增组件、不覆盖既有组件。
+   ① 深色表单控件（主题只在 print 里声明 color-scheme:light，屏幕上需 dark）
+   ② 全局提示浮层宿主（.mc-tip 是绝对定位，需要一个贴锚点的零尺寸宿主）
+   ③ rail 导航在 13 项 + 矮视口下的滚动兜底
+   禁止在此文件改写 mc-theme.css 的既有规则（叠加式覆盖仅限以上三处）。
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ① 屏幕深色 / 打印由 mc-theme.css 的 html{color-scheme:light!important} 接管 */
+:root { color-scheme: dark; }
+
+/* ② 提示浮层宿主：由 ui.js 把 left/top 设到锚点元素的左下角 */
+#mc-tip-host {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 80;
+  pointer-events: none;
+}
+/* .mc-tip 默认 top:100%，在零尺寸宿主里会跑到锚点下方 9px 之外；
+   这里把 top/left 归零，宿主坐标即箭头落点（定位方式保持主题的 absolute） */
+#mc-tip-host > .mc-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  /* 程序化提示（点一下出、2.6s 消失）不需要淡入：省掉 120ms 过渡，
+     也避免 headless/自动化环境不推进 transition 时读到 opacity:0 */
+  transition: none;
+}
+
+/* ③ 13 个导航项在矮视口下可滚动，且不与底部版本块抢高度 */
+.mc-rail__nav {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* toast 宿主：主题已给 top/right，这里只保证不挡住顶栏右侧按钮的点击判定 */
+#mc-toast-host { max-width: min(360px, calc(100vw - 32px)); }
+
+/* ④ 图表框高度收敛：主题 .mc-chart 只有 min-height，而 canvas 是 width/height:100%；
+   在 auto 高度父级上百分比退化为 auto → 回落到 canvas 的 height 属性。
+   drawSpark 又按 clientHeight×dpr 回写属性，内在高度反哺父级 —— 每渲染一次就长高
+   （1600×1100 实测 180 → 351px，图表把首屏撑满）。给框一个确定高度、用网格分行，
+   canvas 的 100% 才有依据，属性变化不再影响布局。 */
+.mc-chart {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 240px;
+}
+.mc-chart > canvas { min-height: 0; }
+/* ⑤ 未读角标归零时隐藏：主题的 .mc-badge-n / .mc-rail__badge 写了 display:inline-flex，
+   会盖掉 UA 的 [hidden] 规则，于是「0 未读」仍显示红圆 0。这里只补 hidden 语义，
+   不改角标任何视觉（尺寸/配色/位置全部仍由 mc-theme.css 决定）。 */
+.mc-badge-n[hidden],
+.mc-rail__badge[hidden] { display: none !important; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   v0.2.0 行情/交易台组件装配：K 线 · 盘口梯子 · 逐笔 tape · 实时开关
+   配色只引用 mc-theme.css 的 token（var(--mc-*, fallback)），不新增色值。
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 无箭头涨跌色（主题 .mc-up/.mc-dn 带 ::before 箭头，价格/盘口容器不能用） */
+.mc-up-c { color: var(--mc-up, var(--mc-red)) !important; }
+.mc-dn-c { color: var(--mc-down, var(--mc-green)) !important; }
+
+/* 顶栏 LIVE 按钮：沿用 .tbx-fx 形状，加宽以容纳 4 个字母；开=黄底黑字 */
+.tbx-fx.mc-live {
+  width: auto;
+  min-width: 36px;
+  height: 22px;
+  padding: 0 6px;
+  letter-spacing: .04em;
+  flex: none;
+}
+.tbx-fx.mc-live.on,
+.tbx-fx.mc-live[data-on="1"] {
+  border-color: var(--mc-hazard);
+  color: var(--mc-ink);
+  background: var(--mc-hazard);
+  font-weight: 600;
+}
+
+/* ── market 页两栏布局 ─────────────────────────────────────────────── */
+.mc-market {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: var(--mc-gap, 12px);
+  align-items: start;
+  min-width: 0;
+}
+.mc-market__side,
+.mc-market__main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mc-gap, 12px);
+}
+.mc-market__detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--mc-gap, 12px);
+  align-items: start;
+  min-width: 0;
+}
+.mc-market__side .mc-seg { margin: 0; flex-wrap: wrap; }
+
+/* 标的选择列表 */
+.mc-mlist .mc-card__hd { margin-bottom: 6px; }
+.mc-mlist__cols,
+.mc-mrow {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 62px 56px;
+  gap: 6px;
+  align-items: center;
+}
+.mc-mlist__cols {
+  padding: 0 6px 4px;
+  font-size: 10px;
+  color: var(--mc-dim);
+  border-bottom: var(--mc-bw, 1px) solid var(--mc-line);
+  text-align: right;
+  letter-spacing: .04em;
+}
+.mc-mlist__cols span:nth-child(1),
+.mc-mlist__cols span:nth-child(2) { text-align: left; }
+.mc-mlist__body { max-height: 436px; overflow-y: auto; overscroll-behavior: contain; }
+.mc-mrow {
+  width: 100%;
+  height: 25px;
+  padding: 0 6px;
+  margin: 0;
+  border: 0;
+  border-bottom: var(--mc-bw, 1px) solid var(--mc-line);
+  background: transparent;
+  color: var(--mc-bone);
+  font-family: var(--mc-font-mono, Consolas, monospace);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  cursor: pointer;
+}
+.mc-mrow:hover { background: var(--mc-hazard-a07); }
+.mc-mrow.on {
+  background: var(--mc-hazard-a07);
+  box-shadow: inset 2px 0 0 var(--mc-hazard);
+}
+.mc-mrow__sym { text-align: left; color: var(--mc-bone); }
+.mc-mrow__name { text-align: left; color: var(--mc-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-mrow__last { color: var(--mc-bone); }
+.mc-mrow .mc-up, .mc-mrow .mc-dn { font-weight: 500; }
+
+/* 报价头 */
+.mc-qhead { display: flex; flex-direction: column; gap: 10px; }
+.mc-qhead__row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.mc-qhead__id { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mc-qhead__sym { font-size: 14px; font-weight: 600; color: var(--mc-bone); }
+.mc-qhead__name { font-size: 12px; color: var(--mc-dim); }
+.mc-qhead__price { display: flex; align-items: baseline; gap: 8px; font-family: var(--mc-font-mono, Consolas, monospace); font-variant-numeric: tabular-nums; }
+.mc-qhead__price b { font-size: 24px; font-weight: 600; line-height: 1.1; }
+.mc-qhead__chg { font-size: 11px; }
+.mc-qhead__stats { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.mc-qstat { display: inline-flex; align-items: baseline; gap: 5px; font-family: var(--mc-font-mono, Consolas, monospace); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.mc-qstat em { font-style: normal; color: var(--mc-dim); font-size: 10px; letter-spacing: .04em; }
+.mc-qstat b { color: var(--mc-bone); font-weight: 500; }
+.mc-qstat b.mc-up-c, .mc-qstat b.mc-dn-c { font-weight: 600; }
+
+/* ── K 线面板 ──────────────────────────────────────────────────────── */
+.mc-chart.mc-chart--k {
+  display: flex;
+  flex-direction: column;
+  height: 440px;
+  min-width: 0;
+}
+.mc-chart.mc-chart--k.mc-chart--sm { height: 232px; }
+.mc-chart--k > * + * { margin-top: 4px; }
+.mc-chart--k .mc-card__hd {
+  flex: 0 0 auto;
+  margin: 0 0 4px;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.mc-chart--k .mc-card__hd i {
+  font-style: normal;
+  color: var(--mc-dim);
+  font-family: var(--mc-font-mono, Consolas, monospace);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mc-chart--k .mc-card__hd .mc-seg { margin: 0; flex: 0 0 auto; }
+.mc-chart--k .mc-card__hd .mc-seg__btn { padding: 2px 6px; min-height: 20px; font-size: 10px; }
+.mc-chart--k .mc-chart__canvas {
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  display: block;
+}
+.mc-chart__legend {
+  flex: 0 0 auto;
+  min-height: 14px;
+  font-family: var(--mc-font-mono, Consolas, monospace);
+  font-size: 10px;
+  color: var(--mc-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 盘口梯子 ──────────────────────────────────────────────────────── */
+.mc-book { min-width: 0; }
+.mc-book .mc-card__hd { margin-bottom: 6px; }
+.mc-book__body { max-height: 600px; overflow-y: auto; overscroll-behavior: contain; }
+.mc-book--sm .mc-book__body { max-height: 190px; }
+.mc-book__spread {
+  padding: 0 6px 5px;
+  font-family: var(--mc-font-mono, Consolas, monospace);
+  font-size: 10px;
+  color: var(--mc-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mc-book__empty,
+.mc-book__none,
+.mc-tape__empty { padding: 10px 6px; }
+.mc-book__cols,
+.mc-book__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  text-align: right;
+}
+.mc-book__cols {
+  padding: 2px 6px 3px;
+  font-size: 10px;
+  color: var(--mc-dim);
+  letter-spacing: .04em;
+  border-bottom: var(--mc-bw, 1px) solid var(--mc-line);
+}
+.mc-book__cols span:first-child,
+.mc-book__row .px { text-align: left; }
+.mc-book__row {
+  position: relative;
+  width: 100%;
+  height: 17px;
+  line-height: 17px;
+  padding: 0 6px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--mc-font-mono, Consolas, monospace);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mc-bone);
+  cursor: pointer;
+  overflow: hidden;
+  isolation: isolate;
+}
+.mc-book__row:hover { background: var(--mc-hazard-a07); }
+.mc-book__row .depth {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--mc-book-depth, 0%);
+  background: var(--mc-book-depth-c, var(--mc-line));
+  opacity: .24;
+  pointer-events: none;
+  z-index: -1;
+  transition: width .12s linear;
+}
+.mc-book__row--ask { --mc-book-depth-c: var(--mc-down, var(--mc-green, var(--mc-line))); }
+.mc-book__row--bid { --mc-book-depth-c: var(--mc-up, var(--mc-red, var(--mc-line))); }
+.mc-book__row--ask .px { color: var(--mc-down, var(--mc-green)); }
+.mc-book__row--bid .px { color: var(--mc-up, var(--mc-red)); }
+.mc-book__row .px, .mc-book__row .qty, .mc-book__row .cum { position: relative; z-index: 0; }
+.mc-book__row .qty { color: var(--mc-bone); }
+.mc-book__row .cum { color: var(--mc-dim); }
+.mc-book__mid {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  margin: 3px 0;
+  border-top: var(--mc-bw, 1px) solid var(--mc-line);
+  border-bottom: var(--mc-bw, 1px) solid var(--mc-line);
+  font-family: var(--mc-font-mono, Consolas, monospace);
+  font-size: 10px;
+  color: var(--mc-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 逐笔 tape ─────────────────────────────────────────────────────── */
+.mc-tape { min-width: 0; }
+.mc-tape .mc-card__hd { margin-bottom: 6px; }
+.mc-tape__body { max-height: 600px; overflow-y: auto; overscroll-behavior: contain; }
+.mc-tape__cols,
+.mc-tape__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, .9fr) minmax(0, .85fr);
+  gap: 6px;
+  align-items: center;
+  text-align: right;
+}
+.mc-tape__cols {
+  padding: 2px 6px 3px;
+  font-size: 10px;
+  color: var(--mc-dim);
+  letter-spacing: .04em;
+  border-bottom: var(--mc-bw, 1px) solid var(--mc-line);
+}
+.mc-tape__cols span:first-child,
+.mc-tape__row .t { text-align: left; }
+.mc-tape__row {
+  padding: 2px 6px;
+  font-family: var(--mc-font-mono, Consolas, monospace);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  border-bottom: var(--mc-bw, 1px) solid var(--mc-line);
+  color: var(--mc-bone);
+}
+.mc-tape__row .t { color: var(--mc-dim); }
+.mc-tape__row--buy .px, .mc-tape__row--buy .dir { color: var(--mc-up, var(--mc-red)); }
+.mc-tape__row--sell .px, .mc-tape__row--sell .dir { color: var(--mc-down, var(--mc-green)); }
+.mc-tape__row .qty { color: var(--mc-bone); }
+
+/* ── trade 页行情区 ────────────────────────────────────────────────── */
+.mc-tquote { display: flex; flex-direction: column; gap: 8px; }
+.mc-tquote > * + * { margin-top: 0; }
+.mc-tq__row { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; }
+.mc-tq__id { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.mc-tq__price { display: flex; align-items: baseline; gap: 8px; font-family: var(--mc-font-mono, Consolas, monospace); font-variant-numeric: tabular-nums; }
+.mc-tq__price b { font-size: 20px; font-weight: 600; line-height: 1.1; }
+.mc-tq__price span { font-size: 11px; }
+.mc-tq__stats { display: flex; gap: 4px 14px; flex-wrap: wrap; margin-left: auto; }
+.mc-trade__market {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--mc-gap, 12px);
+  align-items: stretch;
+  min-width: 0;
+}
+.mc-trade__market .mc-book {
+  display: flex;
+  flex-direction: column;
+  height: 232px;
+}
+.mc-trade__market .mc-book__body { flex: 1 1 auto; max-height: none; min-height: 0; }
+
+@media (max-width: 1180px) {
+  .mc-market { grid-template-columns: minmax(0, 1fr); }
+  .mc-market__detail { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1000px) {
+  .mc-trade__market { grid-template-columns: minmax(0, 1fr); }
+}

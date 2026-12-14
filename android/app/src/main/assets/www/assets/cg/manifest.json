@@ -1,0 +1,197 @@
+[
+  {
+    "art": "act1-open",
+    "file": "act1-open.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#12140d",
+      "#3a3a18"
+    ],
+    "subject": "旧仓卸货，吊臂与木箱",
+    "shot": "远景低机位",
+    "source": "s2_act1_01_a.png"
+  },
+  {
+    "art": "act1-turn",
+    "file": "act1-turn.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#1a1a12",
+      "#5a4a20"
+    ],
+    "subject": "账桌，旧账本与铜印",
+    "shot": "中景俯拍",
+    "source": "s2_act1_02_a.png"
+  },
+  {
+    "art": "act1-close",
+    "file": "act1-close.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#0e0f0a",
+      "#d8a24a"
+    ],
+    "subject": "半落卷帘门外的雨夜",
+    "shot": "中景门框",
+    "source": "s2_act1_03_a.png"
+  },
+  {
+    "art": "act2-open",
+    "file": "act2-open.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#1a1208",
+      "#4a3316"
+    ],
+    "subject": "关口闸机与货车列队",
+    "shot": "远景",
+    "source": "s2_act2_01_a.png"
+  },
+  {
+    "art": "act2-turn",
+    "file": "act2-turn.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#2a1c0c",
+      "#c9a24a"
+    ],
+    "subject": "关员窗口递出通行单",
+    "shot": "特写",
+    "source": "s2_act2_02_a.png"
+  },
+  {
+    "art": "act2-close",
+    "file": "act2-close.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#12100a",
+      "#6b4a1c"
+    ],
+    "subject": "后巷重封的货箱",
+    "shot": "中景",
+    "source": "s2_act2_03_a.png"
+  },
+  {
+    "art": "act3-open",
+    "file": "act3-open.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#0a0e10",
+      "#1c2a30"
+    ],
+    "subject": "熄灯交易厅，点阵残影",
+    "shot": "中景",
+    "source": "s2_act3_01_a.png"
+  },
+  {
+    "art": "act3-turn",
+    "file": "act3-turn.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#070b0c",
+      "#3e6b74"
+    ],
+    "subject": "应急灯下的人影",
+    "shot": "特写",
+    "source": "s2_act3_02_a.png"
+  },
+  {
+    "art": "act3-close",
+    "file": "act3-close.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#06090a",
+      "#a8321e"
+    ],
+    "subject": "静街唯一亮着的报价牌",
+    "shot": "远景",
+    "source": "s2_act3_03_a.png"
+  },
+  {
+    "art": "act4-open",
+    "file": "act4-open.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#0d1016",
+      "#2a3446"
+    ],
+    "subject": "两城之间的货运隧道",
+    "shot": "远景",
+    "source": "s2_act4_01_a.png"
+  },
+  {
+    "art": "act4-turn",
+    "file": "act4-turn.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#10131a",
+      "#c8b06a"
+    ],
+    "subject": "并排两本账，两色光",
+    "shot": "特写",
+    "source": "s2_act4_02_a.png"
+  },
+  {
+    "art": "act4-close",
+    "file": "act4-close.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#0b0e12",
+      "#3d4a5c"
+    ],
+    "subject": "雨夜码头推箱上船",
+    "shot": "中景",
+    "source": "s2_act4_03_a.png"
+  },
+  {
+    "art": "act5-open",
+    "file": "act5-open.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#0b0b0a",
+      "#2b2618"
+    ],
+    "subject": "顶层账房，长桌尽头空椅",
+    "shot": "远景",
+    "source": "s2_act5_01_a.png"
+  },
+  {
+    "art": "act5-turn",
+    "file": "act5-turn.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#0e0d0a",
+      "#d4b64a"
+    ],
+    "subject": "庄家的手与筹码",
+    "shot": "特写",
+    "source": "s2_act5_02_a.png"
+  },
+  {
+    "art": "act5-close",
+    "file": "act5-close.webp",
+    "w": 1600,
+    "h": 900,
+    "palette": [
+      "#101008",
+      "#8a7a3a"
+    ],
+    "subject": "清晨收盘的空交易厅",
+    "shot": "远景",
+    "source": "s2_act5_03_a.png"
+  }
+]

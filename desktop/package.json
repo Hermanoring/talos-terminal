@@ -1,0 +1,67 @@
+{
+  "name": "talos-margin-call",
+  "productName": "TalosMarginCall",
+  "version": "0.2.0",
+  "description": "MARGIN CALL · TALOS — 塔罗斯轨道交易所 · 保证金交易实验终端",
+  "main": "main.js",
+  "author": "Meridian / TALOS",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.meridian.talos",
+    "productName": "TalosMarginCall",
+    "copyright": "MARGIN CALL · TALOS 0.2.0",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "build/icon.ico"
+    ],
+    "asar": true,
+    "compression": "maximum",
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "TalosTerminal-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MARGIN CALL · TALOS",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "TalosTerminal-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "TalosTerminal-Portable-${version}.${ext}"
+    }
+  }
+}

@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.meridian.talos'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.meridian.talos"
+        minSdk 24
+        targetSdk 34
+        versionCode 2001
+        versionName "0.2.0"
+        // 纯本地 WebView 应用：不含任何原生 ABI 库，单一 APK 通吃所有设备
+        ndk { abiFilters.clear() }
+    }
+
+    signingConfigs {
+        release {
+            storeFile file("../talos-release.jks")
+            storePassword "talosTerminal2026"
+            keyAlias "talos"
+            keyPassword "talosTerminal2026"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // WebView 资源不压缩，减少首次加载时的解压开销
+    androidResources {
+        noCompress 'html', 'js', 'css', 'png', 'webp', 'svg', 'webmanifest', 'txt', 'json', 'md'
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/*', '**/LICENSE*', '**/NOTICE*']
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+}

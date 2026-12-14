@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MARGIN CALL · TALOS —— 启动屏（纯矢量，16:9，1600×900）
+     构成：TALOS-II 轨道环 + 交易所字样 + 黑黄警示条 + 工程网格 / 刻度 / 套准角标
+     无位图、无外链、无脚本；<img> 嵌入时环上虚线会缓慢流动，作为背景图时静止也完整。
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900"
+     role="img" aria-labelledby="mcTitle mcDesc">
+  <title id="mcTitle">MARGIN CALL · TALOS 启动屏</title>
+  <desc id="mcDesc">终末地工业风格启动屏：左侧 MARGIN CALL / TALOS-II 轨道交易所字样与实验性构建警示条，右侧 TALOS-II 轨道环与轨道站几何结构。</desc>
+
+  <defs>
+    <!-- 画布底色 -->
+    <linearGradient id="mcBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#181911"/>
+      <stop offset=".42" stop-color="#101109"/>
+      <stop offset="1" stop-color="#070706"/>
+    </linearGradient>
+
+    <!-- 黄色辉光 -->
+    <radialGradient id="mcGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#f2c024" stop-opacity=".26"/>
+      <stop offset=".45" stop-color="#f2c024" stop-opacity=".09"/>
+      <stop offset="1" stop-color="#f2c024" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- 暗角 -->
+    <radialGradient id="mcVig" cx=".5" cy=".46" r=".74">
+      <stop offset=".48" stop-color="#070706" stop-opacity="0"/>
+      <stop offset="1" stop-color="#070706" stop-opacity=".9"/>
+    </radialGradient>
+
+    <!-- 网格渐隐蒙版 -->
+    <radialGradient id="mcFade" cx=".38" cy=".44" r=".86">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/>
+      <stop offset=".6" stop-color="#ffffff" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="mcGridMask">
+      <rect width="1600" height="900" fill="url(#mcFade)"/>
+    </mask>
+
+    <!-- 工程网格 -->
+    <pattern id="mcGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#f2c024" stroke-opacity=".055" stroke-width="1"/>
+    </pattern>
+    <pattern id="mcGridBig" width="200" height="200" patternUnits="userSpaceOnUse">
+      <path d="M200 0H0V200" fill="none" stroke="#f2c024" stroke-opacity=".10" stroke-width="1"/>
+    </pattern>
+
+    <!-- 黑黄警示斜纹 -->
+    <pattern id="mcStripe" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="20" height="20" fill="#0b0b0a"/>
+      <rect width="10" height="20" fill="#f2c024"/>
+    </pattern>
+
+    <!-- 横向扫描线 -->
+    <pattern id="mcScan" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="1" fill="#000000" opacity=".3"/>
+    </pattern>
+
+    <!-- 底部刻度 -->
+    <pattern id="mcTick" width="40" height="14" patternUnits="userSpaceOnUse">
+      <path d="M0 0V6" stroke="#3a3c33" stroke-width="1"/>
+    </pattern>
+    <pattern id="mcTickBig" width="200" height="14" patternUnits="userSpaceOnUse">
+      <path d="M0 0V11" stroke="#7d7a6a" stroke-width="1"/>
+    </pattern>
+
+    <!-- 切角画框：左上 / 右下各切 12px -->
+    <clipPath id="mcFrame">
+      <path d="M12 0H1600V888L1588 900H0V12Z"/>
+    </clipPath>
+
+    <filter id="mcShadow" x="-20%" y="-40%" width="140%" height="200%">
+      <feDropShadow dx="0" dy="2" stdDeviation="8" flood-color="#000000" flood-opacity=".85"/>
+    </filter>
+
+    <style>
+      .mc-flow { animation: mcDash 18s linear infinite; }
+      .mc-flow-slow { animation: mcDash 34s linear infinite reverse; }
+      .mc-pulse { animation: mcPulse 3.4s ease-in-out infinite; }
+      @keyframes mcDash { to { stroke-dashoffset: -800; } }
+      @keyframes mcPulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+      @media (prefers-reduced-motion: reduce) {
+        .mc-flow, .mc-flow-slow, .mc-pulse { animation: none; }
+      }
+    </style>
+  </defs>
+
+  <g clip-path="url(#mcFrame)">
+    <!-- 底色 -->
+    <rect width="1600" height="900" fill="url(#mcBg)"/>
+
+    <!-- 辉光 -->
+    <ellipse cx="1180" cy="404" rx="660" ry="520" fill="url(#mcGlow)"/>
+    <ellipse cx="300" cy="110" rx="520" ry="320" fill="url(#mcGlow)" opacity=".55"/>
+
+    <!-- 网格 -->
+    <g mask="url(#mcGridMask)">
+      <rect width="1600" height="900" fill="url(#mcGrid)"/>
+      <rect width="1600" height="900" fill="url(#mcGridBig)"/>
+    </g>
+
+    <!-- ═══ TALOS-II 轨道环 ═══════════════════════════════════════════════ -->
+    <g>
+      <!-- 外刻度圈 -->
+      <circle class="mc-pulse" cx="1180" cy="400" r="366" fill="none"
+              stroke="#f2c024" stroke-opacity=".22" stroke-width="1" stroke-dasharray="1 9"/>
+      <!-- 慢速游标圈 -->
+      <circle class="mc-flow-slow" cx="1180" cy="400" r="330" fill="none"
+              stroke="#f2c024" stroke-opacity=".42" stroke-width="7" stroke-dasharray="2 24"/>
+      <!-- 参考圈 -->
+      <circle cx="1180" cy="400" r="296" fill="none" stroke="#e8e2d0" stroke-opacity=".16" stroke-width="1"/>
+      <circle cx="1180" cy="400" r="262" fill="none" stroke="#f2c024" stroke-opacity=".10"
+              stroke-width="1" stroke-dasharray="6 10"/>
+
+      <!-- 行星 / 站点本体 -->
+      <circle cx="1180" cy="400" r="196" fill="#0c0d09" stroke="#f2c024" stroke-opacity=".5" stroke-width="1.5"/>
+      <circle cx="1180" cy="400" r="196" fill="url(#mcGlow)" opacity=".5"/>
+      <circle cx="1180" cy="400" r="150" fill="none" stroke="#33352c" stroke-width="1"/>
+      <circle cx="1180" cy="400" r="96" fill="none" stroke="#33352c" stroke-width="1" stroke-dasharray="4 8"/>
+
+      <!-- 六边形核心 + 三角标 -->
+      <path d="M1254 400L1217 464H1143L1106 400L1143 336H1217Z"
+            fill="#111210" stroke="#f2c024" stroke-opacity=".8" stroke-width="2"/>
+      <path d="M1180 366L1212 430H1148Z" fill="#f2c024" fill-opacity=".92"/>
+      <path d="M1180 388L1198 422H1162Z" fill="#0b0b0a"/>
+
+      <!-- 十字准线 -->
+      <path d="M1180 186V214M1180 586V614M966 400H994M1366 400H1394"
+            stroke="#e8e2d0" stroke-opacity=".45" stroke-width="1"/>
+
+      <!-- 倾斜轨道环（双轨） -->
+      <g transform="rotate(-20 1180 400)">
+        <ellipse cx="1180" cy="400" rx="382" ry="118" fill="none"
+                 stroke="#e8e2d0" stroke-opacity=".3" stroke-width="1.5"/>
+        <ellipse class="mc-flow" cx="1180" cy="400" rx="382" ry="118" fill="none"
+                 stroke="#f2c024" stroke-opacity=".6" stroke-width="5" stroke-dasharray="3 42"/>
+        <ellipse cx="1180" cy="400" rx="428" ry="134" fill="none"
+                 stroke="#f2c024" stroke-opacity=".16" stroke-width="1" stroke-dasharray="2 14"/>
+      </g>
+
+      <!-- 轨道上的标记点 -->
+      <rect x="1444" y="292" width="12" height="12" fill="#f2c024" transform="rotate(45 1450 298)"/>
+      <circle class="mc-pulse" cx="890" cy="470" r="5" fill="#f2c024"/>
+      <circle cx="890" cy="470" r="13" fill="none" stroke="#f2c024" stroke-opacity=".45" stroke-width="1"/>
+
+      <!-- 环体标注 -->
+      <path d="M1370 220H1452" stroke="#7d7a6a" stroke-width="1"/>
+      <text x="1460" y="224" font-family="'Inter','Segoe UI',sans-serif" font-size="11"
+            letter-spacing="3" fill="#9b9784">TALOS-II</text>
+      <path d="M1500 570H1420" stroke="#7d7a6a" stroke-width="1"/>
+      <text x="1560" y="596" text-anchor="end" font-family="'Inter','Segoe UI',sans-serif" font-size="10"
+            letter-spacing="2.5" fill="#7d7a6a">ORBIT 412KM</text>
+
+      <!-- 交易所字样（环下） -->
+      <g>
+        <rect x="1004" y="664" width="352" height="30" fill="none" stroke="#f2c024" stroke-opacity=".45"/>
+        <rect x="1004" y="664" width="8" height="30" fill="#f2c024"/>
+        <text x="1030" y="684" font-family="'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif"
+              font-size="15" letter-spacing="6" fill="#e8e2d0">塔罗斯交易所</text>
+        <text x="1214" y="684" font-family="'Inter','Segoe UI',sans-serif" font-size="10"
+              letter-spacing="2.4" fill="#7d7a6a">TALOS EXCHANGE</text>
+      </g>
+    </g>
+
+    <!-- ═══ 行情折线（左下）══════════════════════════════════════════════ -->
+    <g>
+      <polyline points="96,700 176,682 240,690 300,648 372,662 440,618 512,634 584,580 660,594 736,546 812,562"
+                fill="none" stroke="#f2c024" stroke-opacity=".5" stroke-width="1.5"/>
+      <polyline points="96,724 176,716 240,720 300,700 372,708 440,688 512,696 584,672 660,680 736,656 812,664"
+                fill="none" stroke="#33352c" stroke-width="1"/>
+      <circle cx="812" cy="562" r="4" fill="#f2c024"/>
+      <path d="M812 562H846" stroke="#f2c024" stroke-opacity=".5" stroke-width="1" stroke-dasharray="2 4"/>
+      <text x="852" y="566" font-family="'JetBrains Mono','Consolas',monospace" font-size="11"
+            letter-spacing="1.5" fill="#f2c024">+12.84%</text>
+      <text x="96" y="746" font-family="'Inter','Segoe UI',sans-serif" font-size="10"
+            letter-spacing="3" fill="#7d7a6a">INDEX · TALOS-COMMODITY</text>
+    </g>
+
+    <!-- ═══ 左侧字样块 ═══════════════════════════════════════════════════ -->
+    <g>
+      <!-- 顶部小标 -->
+      <rect x="96" y="248" width="10" height="10" fill="#f2c024"/>
+      <text x="118" y="258" font-family="'Inter','Segoe UI',sans-serif" font-size="12"
+            letter-spacing="5" fill="#9b9784">ORBITAL MARGIN · CLEARING SYSTEM</text>
+
+      <!-- 主标题 -->
+      <text x="92" y="368" font-family="'Inter','Segoe UI','PingFang SC',sans-serif"
+            font-size="78" font-weight="700" letter-spacing="16" fill="#e8e2d0"
+            filter="url(#mcShadow)">MARGIN CALL</text>
+
+      <!-- 细黄条 -->
+      <rect x="96" y="392" width="420" height="3" fill="#f2c024"/>
+
+      <!-- 副标题 -->
+      <text x="96" y="436" font-family="'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif"
+            font-size="22" letter-spacing="10" fill="#cfc9b6">终末地 · 轨道交易所</text>
+      <text x="96" y="468" font-family="'Inter','Segoe UI',sans-serif" font-size="11"
+            letter-spacing="3.2" fill="#7d7a6a">EXPERIMENTAL BUILD · TALOS-II FRONT-END</text>
+
+      <!-- 警示条 + 版本 -->
+      <g>
+        <rect x="96" y="500" width="300" height="26" fill="url(#mcStripe)"/>
+        <rect x="396" y="500" width="150" height="26" fill="#f2c024"/>
+        <text x="410" y="518" font-family="'Inter','Segoe UI',sans-serif" font-size="12"
+              font-weight="700" letter-spacing="2.6" fill="#0b0b0a">0.1.0-EXP</text>
+      </g>
+      <text x="96" y="550" font-family="'JetBrains Mono','Consolas',monospace" font-size="11"
+            letter-spacing="1.4" fill="#7d7a6a">SYS // BOOT SEQUENCE ................ OK</text>
+      <text x="96" y="570" font-family="'JetBrains Mono','Consolas',monospace" font-size="11"
+            letter-spacing="1.4" fill="#7d7a6a">NET // RELAY CHAIN ................. OK</text>
+      <text x="96" y="590" font-family="'JetBrains Mono','Consolas',monospace" font-size="11"
+            letter-spacing="1.4" fill="#7d7a6a">MKT // QUOTE FEED .................. WAIT</text>
+
+      <!-- 左下角注记 -->
+      <text x="96" y="806" font-family="'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif"
+            font-size="11" letter-spacing="3" fill="#7d7a6a">本界面为实验性构建，不构成任何投资建议</text>
+    </g>
+
+    <!-- ═══ 右上角系统读数 ═══════════════════════════════════════════════ -->
+    <g font-family="'JetBrains Mono','Consolas',monospace" font-size="10" letter-spacing="1.6" fill="#7d7a6a">
+      <text x="1500" y="96" text-anchor="end">D00 · 00:00:00</text>
+      <text x="1500" y="114" text-anchor="end" fill="#f2c024">TALOS-II / RING 03</text>
+      <path d="M1382 128H1500" stroke="#33352c" stroke-width="1"/>
+    </g>
+
+    <!-- 条码件（右下）-->
+    <g fill="#7d7a6a" opacity=".55">
+      <rect x="1290" y="770" width="2" height="26"/>
+      <rect x="1296" y="770" width="4" height="26"/>
+      <rect x="1304" y="770" width="1" height="26"/>
+      <rect x="1309" y="770" width="3" height="26"/>
+      <rect x="1316" y="770" width="5" height="26"/>
+      <rect x="1325" y="770" width="2" height="26"/>
+      <rect x="1331" y="770" width="3" height="26"/>
+      <rect x="1338" y="770" width="1" height="26"/>
+      <rect x="1343" y="770" width="4" height="26"/>
+      <rect x="1351" y="770" width="2" height="26"/>
+      <rect x="1357" y="770" width="5" height="26"/>
+      <rect x="1366" y="770" width="1" height="26"/>
+      <rect x="1371" y="770" width="3" height="26"/>
+      <rect x="1378" y="770" width="2" height="26"/>
+      <rect x="1384" y="770" width="4" height="26"/>
+    </g>
+    <text x="1400" y="788" font-family="'JetBrains Mono','Consolas',monospace" font-size="9"
+          letter-spacing="1.4" fill="#7d7a6a">MC-TALOS-0010-EXP</text>
+
+    <!-- ═══ 底部刻度尺 ═══════════════════════════════════════════════════ -->
+    <rect x="96" y="830" width="1408" height="14" fill="url(#mcTick)"/>
+    <rect x="96" y="830" width="1408" height="14" fill="url(#mcTickBig)"/>
+    <g font-family="'JetBrains Mono','Consolas',monospace" font-size="9" letter-spacing="1.2"
+       fill="#7d7a6a" text-anchor="middle">
+      <text x="96" y="860">000</text>
+      <text x="296" y="860">200</text>
+      <text x="496" y="860">400</text>
+      <text x="696" y="860">600</text>
+      <text x="896" y="860">800</text>
+      <text x="1096" y="860">1000</text>
+      <text x="1296" y="860">1200</text>
+      <text x="1496" y="860">1400</text>
+    </g>
+
+    <!-- ═══ 套准角标（四角）════════════════════════════════════════════ -->
+    <g stroke="#f2c024" stroke-opacity=".6" stroke-width="2" fill="none">
+      <path d="M40 68V40H68"/>
+      <path d="M1532 40H1560V68"/>
+      <path d="M40 832V860H68"/>
+      <path d="M1560 832V860H1532"/>
+    </g>
+    <g stroke="#f2c024" stroke-opacity=".45" stroke-width="1">
+      <path d="M40 450H64M1536 450H1560"/>
+    </g>
+
+    <!-- ═══ 顶部信息条 ═══════════════════════════════════════════════════ -->
+    <text x="96" y="88" font-family="'Inter','Segoe UI',sans-serif" font-size="12"
+          letter-spacing="6" fill="#e8e2d0">MARGIN CALL</text>
+    <text x="96" y="108" font-family="'Inter','Segoe UI',sans-serif" font-size="10"
+          letter-spacing="3.4" fill="#7d7a6a">TALOS-II INDUSTRIAL TERMINAL</text>
+
+    <!-- ═══ 覆盖层：扫描线 + 暗角 ═══════════════════════════════════════ -->
+    <rect width="1600" height="900" fill="url(#mcScan)" opacity=".55"/>
+    <rect width="1600" height="900" fill="url(#mcVig)"/>
+
+    <!-- ═══ 上下警示条 ═══════════════════════════════════════════════════ -->
+    <rect x="0" y="0" width="1600" height="8" fill="url(#mcStripe)"/>
+    <rect x="0" y="892" width="1600" height="8" fill="url(#mcStripe)"/>
+  </g>
+</svg>

@@ -1,0 +1,58 @@
+{
+  "ok": true,
+  "exitCode": 0,
+  "app": "TalosMarginCall",
+  "title": "MARGIN CALL · TALOS",
+  "appId": "com.meridian.talos",
+  "appVersion": "0.1.0-exp",
+  "electron": "33.4.11",
+  "chrome": "130.0.6723.191",
+  "packaged": true,
+  "window": {
+    "x": 213,
+    "y": 80,
+    "width": 1281,
+    "height": 800
+  },
+  "port": 47328,
+  "elapsedMs": 3357,
+  "jsErrors": [],
+  "png": "D:\\EndfieldMC\\build\\logs\\smoke-trial.png",
+  "probe": {
+    "title": "MARGIN CALL · TALOS — D001",
+    "url": "http://127.0.0.1:47328/index.html",
+    "origin": "http://127.0.0.1:47328",
+    "hasBrand": true,
+    "railCount": 13,
+    "railItems": [
+      "overview",
+      "market",
+      "trade",
+      "positions",
+      "risk",
+      "bank",
+      "insurance",
+      "supply",
+      "company",
+      "news",
+      "journal",
+      "rank",
+      "settings"
+    ],
+    "pageCount": 13,
+    "pageOn": 1,
+    "scriptCount": 15,
+    "canvasCount": 1,
+    "tableRows": 1,
+    "appVersion": "0.1.0-exp",
+    "day": 1,
+    "bodyChars": 505,
+    "splashVisible": false,
+    "localStorage": 0,
+    "dpr": 1.5,
+    "viewport": [
+      1266,
+      763
+    ]
+  }
+}
