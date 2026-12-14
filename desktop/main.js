@@ -1,5 +1,5 @@
 /* ============================================================
- * MARGIN CALL · TALOS — v0.2.0 — Electron 主进程
+ * MARGIN CALL · TALOS — v0.3.0 — Electron 主进程
  *
  * 与 Baker Terminal 的桌面壳同构（同一套「本地静态服务器 + BrowserWindow」
  * 结构，因为它的存档稳定性已被 Baker 19.19 实测过），但完全独立：
@@ -28,7 +28,7 @@ const path = require('path');
 const APP_NAME = 'TalosMarginCall';           // userData 目录名（%APPDATA%\TalosMarginCall）
 const APP_TITLE = 'MARGIN CALL · TALOS';
 const APP_ID = 'com.meridian.talos';          // 必须与 package.json build.appId 一致
-const APP_VER = '0.2.0';                      // 展示/发布版本（存档命名空间仍是 0.1.0-exp，见 app/js/engine.js）
+const APP_VER = '0.3.0';                      // 展示/发布版本（存档命名空间仍是 0.1.0-exp，见 app/js/engine.js）
 
 /* 固定端口段：与 Baker 的 47318-47321 错开，两个终端可同时开 */
 const PORTS = [47328, 47329, 47330, 47331];
@@ -247,16 +247,20 @@ const SMOKE_PROBE = `(() => {
     }
   } catch (e) { appVer = 'ERR:' + (e && e.message); }
   const splash = document.getElementById('mc-splash');
+  const navEls = document.querySelectorAll('#mc-topnav [data-nav]');
+  const verEl = document.getElementById('mc-ver');
   return {
     title: document.title,
     url: location.href,
     origin: location.origin,
     hasBrand: txt.indexOf('MARGIN CALL') >= 0,
-    railCount: q('.mc-rail__btn'),
-    railItems: Array.prototype.map.call(document.querySelectorAll('.mc-rail__btn'), (b) => (b.getAttribute('data-page') || b.textContent || '').trim()).filter(Boolean),
+    topnavCount: navEls.length,
+    navItems: Array.prototype.map.call(navEls, (b) => (b.getAttribute('data-nav') || b.textContent || '').trim()).filter(Boolean),
     pageCount: q('.mc-page'),
+    pageIdCount: q('[id^="mc-page-"]'),
     pageOn: q('.mc-page.on'),
     scriptCount: document.scripts.length,
+    verText: verEl ? (verEl.textContent || '').trim() : null,
     canvasCount: q('canvas'),
     tableRows: q('.mc-tbl tbody tr'),
     appVersion: appVer,
@@ -275,7 +279,7 @@ async function runSmoke() {
   const started = Date.now();
   try {
     win.show();
-    await new Promise((r) => setTimeout(r, 3200));   // 等 splash 收起、13 页首渲染完成
+    await new Promise((r) => setTimeout(r, 3200));   // 等 splash 收起、16 页首渲染完成
     const probe = await win.webContents.executeJavaScript(SMOKE_PROBE, true);
     const img = await win.webContents.capturePage();
     fs.mkdirSync(path.dirname(p.png), { recursive: true });

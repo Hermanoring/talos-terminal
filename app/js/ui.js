@@ -12,9 +12,11 @@
 
   /* ───────────────────────────── 常量 ─────────────────────────────────── */
 
+  /* v0.3：16 页（guide §5.1）。顺序即快捷键 1-9 的取用顺序与页面容器顺序 */
   var PAGES = [
     'overview', 'market', 'trade', 'positions', 'risk', 'bank', 'insurance',
-    'supply', 'company', 'news', 'journal', 'rank', 'settings'
+    'supply', 'company', 'company-ledger', 'company-equity', 'operations',
+    'news', 'journal', 'rank', 'settings'
   ];
 
   var META = {
@@ -26,12 +28,43 @@
     bank: ['银行', 'BANK'],
     insurance: ['保险', 'INSURANCE'],
     supply: ['供应链', 'SUPPLY'],
-    company: ['公司', 'COMPANIES'],
-    news: ['消息', 'NEWS'],
+    company: ['公司', 'COMPANY'],
+    'company-ledger': ['公司账本', 'LEDGER'],
+    'company-equity': ['股权与董事会', 'EQUITY'],
+    operations: ['运营设施', 'OPERATIONS'],
+    news: ['新闻中心', 'NEWS'],
     journal: ['日志', 'JOURNAL'],
     rank: ['评级', 'RATING'],
     settings: ['设置', 'SETTINGS']
   };
+
+  /* 顶栏 10 组与组内页签（guide §5.1） */
+  var GROUPS = ['overview', 'market', 'trade', 'account', 'risk', 'company', 'ops', 'rank', 'journal', 'settings'];
+  var GROUP_PAGES = {
+    overview: ['overview'],
+    market: ['market', 'news'],
+    trade: ['trade'],
+    account: ['positions', 'bank', 'insurance'],
+    risk: ['risk'],
+    company: ['company', 'company-ledger', 'company-equity'],
+    ops: ['operations', 'supply'],
+    rank: ['rank'],
+    journal: ['journal'],
+    settings: ['settings']
+  };
+  var SUB_LABEL = {
+    market: '行情', news: '新闻中心',
+    positions: '持仓', bank: '银行', insurance: '保险',
+    company: '公司总览', 'company-ledger': '账本', 'company-equity': '股权董事会',
+    operations: '设施运营', supply: '供应链'
+  };
+
+  function groupOf(pid) {
+    for (var i = 0; i < GROUPS.length; i++) {
+      if (GROUP_PAGES[GROUPS[i]].indexOf(pid) >= 0) return GROUPS[i];
+    }
+    return 'overview';
+  }
 
   var SLOT_NAMES = ['auto', 'slot1', 'slot2', 'slot3'];
 
@@ -202,10 +235,10 @@
     return list[code] || code || '未知错误';
   }
 
-  /* 展示版本：统一 0.2.0。MC.CONST.APP_VERSION（引擎 v0.2 新增）优先；
+  /* 展示版本：统一 0.3.0。MC.CONST.APP_VERSION（引擎 v0.2 新增）优先；
    * MC.VERSION / CONST.VERSION 是存档命名空间（0.1.0-exp），不作为展示版本；
-   * 引擎尚未落盘 APP_VERSION 时回退 0.2.0。 */
-  var APP_VERSION_FALLBACK = '0.2.0';
+   * 引擎尚未落盘 APP_VERSION 时回退 0.3.0。 */
+  var APP_VERSION_FALLBACK = '0.3.0';
   function version() {
     var M = global.MC || {};
     var C = M.CONST || {};
@@ -558,7 +591,7 @@
 
   function render(pid) {
     var id = PAGES.indexOf(pid) >= 0 ? pid : 'overview';
-    var host = doc.querySelector('#page-' + id + ' [data-body]');
+    var host = doc.querySelector('#mc-page-' + id + ' [data-body]');
     if (!host) return false;
     var P = global.MCPages && global.MCPages[id];
     captureKeep(host);
@@ -586,7 +619,6 @@
     var c = S.clock || { day: 1, hour: 9, minute: 0 };
     setTxt('stats', dayStr(c.day));
     setTxt('mc-tod', pad(c.hour, 2) + ':' + pad(c.minute, 2));
-    setTxt('mc-rail-day', dayStr(c.day));
     setTxt('mc-equity', num(S.equity, 2));
 
     var trend = (S.stats && S.stats.trend) || [];
@@ -623,7 +655,9 @@
     var mStat = $('mc-margin-stat');
     if (mStat) mStat.className = 'mc-stat ' + ((ratioUsed != null && ratioUsed >= 60) ? 'mc-stat--up' : !(used > 0) ? 'mc-stat--dim' : 'mc-stat--hot');
 
-    var unread = (global.MC && global.MC.events && global.MC.events.unread) ? global.MC.events.unread(S) : 0;
+    var unread = 0;
+    if (global.MC && global.MC.news && global.MC.news.unread) unread = global.MC.news.unread(S) || 0;
+    else if (global.MC && global.MC.events && global.MC.events.unread) unread = global.MC.events.unread(S) || 0;
     var un = $('mc-unread');
     if (un) {
       un.textContent = String(unread);
@@ -640,33 +674,67 @@
 
     var ver = version();
     setTxt('mc-ver', ver.toUpperCase());
-    var setSub = doc.querySelector('#page-settings .mc-page__hd .mc-sub');
+    var setSub = doc.querySelector('#mc-page-settings .mc-page__hd .mc-sub');
     if (setSub) {
       var setSubTxt = 'SETTINGS · ' + ver.toUpperCase();
       if (setSub.textContent !== setSubTxt) setSub.textContent = setSubTxt;
     }
+    /* 风险角标：追保/低健康时点亮 */
+    var riskG = doc.querySelector('#mc-topnav [data-nav="risk"]');
+    if (riskG) riskG.classList.toggle('mc-topnav__group--alert', !!(S.risk && (S.risk.call || (S.risk.health != null && S.risk.health < 1))));
     doc.title = 'MARGIN CALL · TALOS — ' + dayStr(c.day);
   }
 
   /* ───────────────────────────── 路由 ─────────────────────────────────── */
+
+  function syncNav(id) {
+    var g = groupOf(id);
+    var nav = $('mc-topnav');
+    if (nav) {
+      var gs = qsa('.mc-topnav__group', nav);
+      for (var i = 0; i < gs.length; i++) {
+        var b = gs[i];
+        var on = b.getAttribute('data-nav') === g;
+        b.classList.toggle('on', on);
+        if (on) b.setAttribute('aria-current', 'true');
+        else b.removeAttribute('aria-current');
+      }
+    }
+    var sub = $('mc-subnav');
+    if (sub) {
+      var subs = GROUP_PAGES[g] || [];
+      if (subs.length > 1) {
+        var html = '';
+        for (var k = 0; k < subs.length; k++) {
+          var p = subs[k];
+          var m = META[p] || [p, p];
+          var onP = p === id;
+          html += '<button class="mc-topnav__sub-btn' + (onP ? ' on' : '') + '" type="button" data-sub="' + p + '"' +
+            (onP ? ' aria-current="page"' : '') + ' role="tab" aria-selected="' + (onP ? 'true' : 'false') + '">' +
+            esc(SUB_LABEL[p] || m[0]) + '</button>';
+        }
+        if (sub.getAttribute('data-group') !== g || sub.innerHTML !== html) {
+          sub.innerHTML = html;
+          sub.setAttribute('data-group', g);
+        }
+        sub.hidden = false;
+      } else {
+        sub.innerHTML = '';
+        sub.removeAttribute('data-group');
+        sub.hidden = true;
+      }
+    }
+  }
 
   function go(pid, opts) {
     var o = opts || {};
     var id = PAGES.indexOf(pid) >= 0 ? pid : 'overview';
     U.page = id;
     for (var i = 0; i < PAGES.length; i++) {
-      var el = $('page-' + PAGES[i]);
+      var el = $('mc-page-' + PAGES[i]);
       if (el) el.classList.toggle('on', PAGES[i] === id);
-      var btns = qsa('[data-page="' + PAGES[i] + '"]');
-      for (var j = 0; j < btns.length; j++) {
-        var isRail = btns[j].classList.contains('mc-rail__btn');
-        btns[j].classList.toggle('on', isRail && PAGES[i] === id);
-        if (isRail) {
-          if (PAGES[i] === id) btns[j].setAttribute('aria-current', 'page');
-          else btns[j].removeAttribute('aria-current');
-        }
-      }
     }
+    syncNav(id);
     var meta = META[id] || [id, id];
     setTxt('mc-crumb', meta[0]);
     setTxt('mc-session', meta[1]);
@@ -804,13 +872,24 @@
 
   function liveRefresh(dayChanged) {
     patch();
-    if (dayChanged) { render(U.page); return; }
     var P = global.MCPages;
-    try {
-      if (U.page === 'market' && P && typeof P.refreshMarket === 'function') P.refreshMarket();
-      else if (U.page === 'trade' && P && typeof P.refreshTrade === 'function') P.refreshTrade();
-    } catch (e) {
-      if (global.console) global.console.error('[live]', e);
+    if (dayChanged) {
+      render(U.page);
+    } else {
+      try {
+        if (U.page === 'market' && P && typeof P.refreshMarket === 'function') P.refreshMarket();
+        else if (U.page === 'trade' && P && typeof P.refreshTrade === 'function') P.refreshTrade();
+      } catch (e) {
+        if (global.console) global.console.error('[live]', e);
+      }
+    }
+    /* v0.3 实时：每 tick 对可见 K 线调 MCChart.pulse（局部刷新，不重建） */
+    var cvId = U.page === 'market' ? 'mc-market-chart' : (U.page === 'trade' ? 'mc-trade-chart' : '');
+    if (cvId && global.MCChart && typeof global.MCChart.pulse === 'function') {
+      var cv = doc.getElementById(cvId);
+      if (cv) {
+        try { global.MCChart.pulse(cv); } catch (e2) { /* ignore */ }
+      }
     }
   }
 
@@ -988,6 +1067,51 @@
 
   /* ──────────────────── 设置 / 存档槽 / 消息中心 ──────────────────────── */
 
+  /* ───────────────────────────── 主题（v0.3 亮/暗） ──────────────────── */
+
+  function themeGet() {
+    try {
+      return (doc.documentElement && doc.documentElement.getAttribute('data-theme') === 'light') ? 'light' : 'dark';
+    } catch (e) { return 'dark'; }
+  }
+
+  function applyTheme(theme) {
+    var t = theme === 'light' ? 'light' : 'dark';
+    try {
+      if (t === 'light') doc.documentElement.setAttribute('data-theme', 'light');
+      else doc.documentElement.removeAttribute('data-theme');
+      var cb = $('set-theme');
+      if (cb) cb.checked = (t === 'light');
+    } catch (e) { /* 忽略 */ }
+    return t;
+  }
+
+  function setTheme(theme, opts) {
+    var t = applyTheme(theme);
+    try { global.localStorage.setItem('mc.talos.theme', t); } catch (e) { /* 忽略 */ }
+    try {
+      var L = liveState();
+      if (L) { L.settings = L.settings || {}; L.settings.theme = t; }
+    } catch (e) { /* 忽略 */ }
+    if (!opts || opts.toast !== false) toast(t === 'light' ? '已切换亮色主题' : '已切换暗色主题', 'dim');
+    patch();
+    return t;
+  }
+
+  function themeInit() {
+    var t = 'dark';
+    try {
+      var saved = global.localStorage.getItem('mc.talos.theme');
+      if (saved === 'light' || saved === 'dark') t = saved;
+    } catch (e) { /* 忽略 */ }
+    var S = state();
+    if (S && S.settings && (S.settings.theme === 'light' || S.settings.theme === 'dark')) {
+      try { if (!global.localStorage.getItem('mc.talos.theme')) t = S.settings.theme; } catch (e2) { /* 忽略 */ }
+    }
+    applyTheme(t);
+    return t;
+  }
+
   function settingsSync() {
     var S = state();
     if (!S) return;
@@ -1000,6 +1124,8 @@
       if (el.type === 'checkbox') el.checked = !!v;
       else el.value = v == null ? '' : v;
     }
+    var cb = $('set-theme');
+    if (cb) cb.checked = themeGet() === 'light';
     setTxt('dlg-ver', version().toUpperCase());
     setTxt('dlg-engine-ver', version());
     var d = global.MCData || {};
@@ -1021,6 +1147,14 @@
       if (el.type === 'checkbox') st[k] = !!el.checked;
       else if (k === 'defaultLeverage') st[k] = Math.max(1, Math.min(5, Number(el.value) || 1));
       else st[k] = el.value;
+    }
+    var tcb = $('set-theme');
+    if (tcb) {
+      var t = tcb.checked ? 'light' : 'dark';
+      applyTheme(t);
+      st.theme = t;
+      try { global.localStorage.setItem('mc.talos.theme', t); } catch (e2) { /* 忽略 */ }
+      try { var L = liveState(); if (L) { L.settings = L.settings || {}; L.settings.theme = t; } } catch (e3) { /* 忽略 */ }
     }
   }
 
@@ -1116,7 +1250,9 @@
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].classList.toggle('on', tabs[i].getAttribute('data-msg-tab') === U.msgTab);
     }
-    var unread = (global.MC.events && global.MC.events.unread) ? global.MC.events.unread(S) : 0;
+    var unread = 0;
+    if (global.MC && global.MC.news && global.MC.news.unread) unread = global.MC.news.unread(S) || 0;
+    else if (global.MC && global.MC.events && global.MC.events.unread) unread = global.MC.events.unread(S) || 0;
     setTxt('msg-unread-tag', unread + ' 未读');
 
     var html = '';
@@ -1156,8 +1292,11 @@
 
   function readAll() {
     var S = liveState();
-    if (!S || !global.MC.events || !global.MC.events.markRead) return;
-    var n = global.MC.events.markRead(S) || 0;
+    if (!S) return;
+    var n = 0;
+    if (global.MC && global.MC.news && global.MC.news.markAllRead) n = global.MC.news.markAllRead(S) || 0;
+    else if (global.MC && global.MC.events && global.MC.events.markRead) n = global.MC.events.markRead(S) || 0;
+    else return;
     toast(n ? ('已标记 ' + n + ' 条为已读') : '没有未读消息', n ? 'ok' : 'dim');
     renderMsg();
     patch();
@@ -1179,6 +1318,7 @@
     'openmsg': function () { openDialog('msg'); },
     'opensettings': function () { openDialog('settings'); },
     'savesettings': function () { settingsWrite(doc); toast('设置已保存', 'ok'); },
+    'theme-toggle': function () { setTheme(themeGet() === 'light' ? 'dark' : 'light'); return { refresh: false }; },
     'newgame': function () {
       confirm({
         title: '重开新局',
@@ -1235,13 +1375,14 @@
     /* 引擎门面：arch §5.1 约定为 MC.boot（engine.js 内部名 bootstrap，只导出 boot） */
     var bootFn = global.MC && (global.MC.boot || global.MC.bootstrap);
     if (typeof bootFn !== 'function') {
-      var host = doc.querySelector('#page-overview [data-body]');
+      var host = doc.querySelector('#mc-page-overview [data-body]');
       if (host) host.innerHTML = empty('引擎未装载', '检查 15 个脚本的装载顺序（§10.2）');
       return null;
     }
     var S = bootFn.call(global.MC) || (global.MC.newGame && global.MC.newGame());
     global.G = global.MC.state ? global.MC.state() : S;
     U.ready = true;
+    themeInit();
     settingsSync();
     patch();
     liveSyncBtn();
@@ -1268,7 +1409,14 @@
     /* 页面动作可用：需要二次确认时就地弹 .mc-dialog（如交易台下单） */
     confirm: confirm, toast: toast,
     /* 常量 */
-    PAGES: PAGES, META: META
+    PAGES: PAGES, META: META, GROUPS: GROUPS, GROUP_PAGES: GROUP_PAGES,
+    groupOf: groupOf,
+    groupFirst: function (g, current) {
+      var pages = GROUP_PAGES[g] || [];
+      if (!pages.length) return null;
+      if (groupOf(current || U.page) === g && pages.indexOf(current) >= 0) return current;
+      return pages[0];
+    }
   };
 
   global.MCUI = {
@@ -1294,6 +1442,9 @@
     /* 设置 / 存档 / 消息 */
     settingsSync: settingsSync,
     settingsWrite: settingsWrite,
+    setTheme: setTheme,
+    themeGet: themeGet,
+    applyTheme: applyTheme,
     renderSlots: renderSlots,
     saveTo: saveTo,
     loadFrom: loadFrom,

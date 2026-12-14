@@ -5,17 +5,17 @@
 #        （-SkipSmoke 跳过起窗冒烟，-Apk <path> 指定别的包）
 #
 #  检查链（任一失败 -> exit 1）：
-#    A. release\ 三个产物齐全，SHA256-0.2.0.txt 逐行核对（hash + 字节数 + 名字）
-#    B. APK：zip 里 assets\www\index.html 含 MARGIN CALL / TALOS、13 个 rail 按钮、16 个脚本（含 chart.js）、
-#       docs/*.md ≥ 11；index.html SHA256 与 qa-report.md 尺寸和源文件一致
-#    C. APK：aapt2 dump badging -> package com.meridian.talos / versionCode 2001 / versionName 0.2.0 / label
+#    A. release\ 三个产物齐全，SHA256-0.3.0.txt 逐行核对（hash + 字节数 + 名字）
+#    B. APK：zip 里 assets\www\index.html 含 MARGIN CALL / TALOS、mc-topnav 10 组 data-nav、16 个 #mc-page-* 页面、
+#       16 个脚本（含 chart.js）、展示版本 0.3.0、docs/*.md ≥ 13（含 v0.3-guide.md）；index.html SHA256 与 qa-report.md 尺寸和源文件一致
+#    C. APK：aapt2 dump badging -> package com.meridian.talos / versionCode 3001 / versionName 0.3.0 / label
 #    D. APK：不含 INTERNET 权限（零权限口径）
 #    E. 桌面：win-unpacked\resources\app.asar 通过 asar-check.js；index.html SHA256 与 app\ 源、APK 三处一致；
-#       qa-report.md 与源 docs 同尺寸
-#    F. 桌面：Portable 真起窗一次（TALOS_SMOKE=1），标题/品牌/13 页 rail/16 脚本/展示版本 0.2.0/无 JS 错误
+#       qa-report.md 与源 docs 同尺寸（docs ≥ 13）；app/package.json version 0.3.0
+#    F. 桌面：Portable 真起窗一次（TALOS_SMOKE=1），标题/品牌/#mc-topnav 10 组/16 个 #mc-page-* 页面/16 脚本/展示版本 0.3.0/无 JS 错误
 #    G. 产物里没有 sw.js / serviceWorker 残留
 #
-#  版本口径（2026-12-14）：展示版本 0.2.0；存档命名空间仍 0.1.0-exp（MC.VERSION），不改存档键前缀。
+#  版本口径（2026-12-15）：展示版本 0.3.0；存档命名空间仍 0.1.0-exp（MC.VERSION），不改存档键前缀。
 # ============================================================================
 [CmdletBinding()]
 param(
@@ -26,7 +26,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$VER      = '0.2.0'
+$VER      = '0.3.0'
 $Root     = 'D:\EndfieldMC'
 $RelDir   = Join-Path $Root 'release'
 $BuildDir = Join-Path $Root 'build'
@@ -101,17 +101,22 @@ if (Test-Path $ApkPath) {
               'assets/www/js/chart.js', 'assets/www/css/mc-theme.css', 'assets/www/assets/splash.svg')
     foreach ($n in $need) { Check 'B' ("zip: " + $n) ($names -contains $n) '' }
     $docs = @($names | Where-Object { $_ -match '^assets/www/docs/.+\.md$' })
-    Check 'B' 'zip: assets/www/docs/*.md ≥ 11' ($docs.Count -ge 11) ($docs.Count.ToString() + ' 个')
+    Check 'B' 'zip: assets/www/docs/*.md ≥ 13' ($docs.Count -ge 13) ($docs.Count.ToString() + ' 个')
+    Check 'B' 'zip: assets/www/docs/v0.3-guide.md 存在' ($names -contains 'assets/www/docs/v0.3-guide.md') ''
 
     $entry = $zip.Entries | Where-Object { $_.FullName -eq 'assets/www/index.html' } | Select-Object -First 1
     $sr = New-Object IO.StreamReader($entry.Open())
     $html = $sr.ReadToEnd(); $sr.Close()
     Check 'B' 'index.html 含 MARGIN CALL' ($html -match 'MARGIN CALL') ''
     Check 'B' 'index.html 含 TALOS'       ($html -match 'TALOS') ''
-    $rail = ([regex]::Matches($html, 'mc-rail__btn')).Count
-    Check 'B' '13 个 rail 按钮' ($rail -eq 13) ("$rail 个")
+    Check 'B' 'index.html 含 mc-topnav'   ($html -match 'mc-topnav') ''
+    $topnav = ([regex]::Matches($html, 'data-nav=')).Count
+    Check 'B' '10 组 topnav（data-nav）' ($topnav -eq 10) ("$topnav 组")
+    $pages = ([regex]::Matches($html, 'id="mc-page-[a-z0-9-]+"')).Count
+    Check 'B' '16 个 #mc-page-* 页面' ($pages -eq 16) ("$pages 个")
     $scripts = ([regex]::Matches($html, '<script[^>]+src=')).Count
     Check 'B' '16 个脚本标签' ($scripts -eq 16) ("$scripts 个")
+    Check 'B' 'index.html 展示版本 0.3.0' ($html -match 'id="mc-ver"[^>]*>0\.3\.0<') ''
 
     # 载荷同一性：APK 内 index.html SHA256 与 app\ 源一致；docs/qa-report.md 与源 docs 同尺寸
     $sha = [Security.Cryptography.SHA256]::Create()
@@ -136,8 +141,8 @@ if ((Test-Path $ApkPath) -and (Test-Path $aapt2)) {
   Set-Content -LiteralPath (Join-Path $LogDir 'apk-badging-verify.txt') -Value $badging -Encoding UTF8
   $pkg = ($badging -split "`n" | Where-Object { $_ -match '^package:' } | Select-Object -First 1)
   Check 'C' 'package com.meridian.talos' ($pkg -match 'com\.meridian\.talos') $pkg.Trim()
-  Check 'C' "versionCode 2001"           ($pkg -match "versionCode='2001'") ''
-  Check 'C' "versionName 0.2.0"          ($pkg -match "versionName='0\.2\.0'") ''
+  Check 'C' "versionCode 3001"           ($pkg -match "versionCode='3001'") ''
+  Check 'C' "versionName 0.3.0"          ($pkg -match "versionName='0\.3\.0'") ''
   $lbl = ($badging -split "`n" | Where-Object { $_ -match '^application-label' } | Select-Object -First 1)
   Check 'C' 'label 含 MARGIN CALL · TALOS' ($lbl -match 'MARGIN CALL' -and $lbl -match 'TALOS') $lbl.Trim()
   Check 'C' 'targetSdk 34'  ($badging -match "targetSdkVersion:'34'") ''
@@ -166,7 +171,8 @@ if (Test-Path $AsarPath) {
     Check 'E' 'asar 无 Baker 残留' (@($s.items | Where-Object { $_.name -eq '无 Baker 包名残留' -and $_.ok }).Count -eq 1) ''
     Check 'E' 'asar index.html SHA256 与 app\ 源一致' ($s.indexSha256 -eq $srcIndexSha) "$($s.indexSha256)"
     Check 'E' 'asar 与 APK index.html SHA256 一致' ($apkIndexSha -and $s.indexSha256 -eq $apkIndexSha) "$($s.indexSha256)"
-    Check 'E' 'asar docs ≥ 11 且 qa-report.md 与源同尺寸' ($s.docs -ge 11 -and $s.qaReportBytes -eq $srcQaBytes) ("docs=$($s.docs), qa-report=$($s.qaReportBytes) bytes")
+    Check 'E' 'asar docs ≥ 13 且 qa-report.md 与源同尺寸' ($s.docs -ge 13 -and $s.qaReportBytes -eq $srcQaBytes) ("docs=$($s.docs), qa-report=$($s.qaReportBytes) bytes")
+    Check 'E' 'asar package.json version 0.3.0' ($s.version -eq '0.3.0') "$($s.version)"
   }
 } else { Check 'E' 'app.asar 存在' $false $AsarPath }
 
@@ -178,6 +184,18 @@ if (-not $SkipSmoke) {
     $smokePng  = Join-Path $LogDir 'smoke-portable.png'
     Remove-Item $smokeJson, $smokePng -Force -ErrorAction SilentlyContinue
     Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+    # 冒烟要验默认窗口 1280×800；窗口尺寸会被 userData/talos-settings.json 记住（应用正常行为），
+    # 所以先备份并挪开已有设置，跑完原样放回，避免历史窗口尺寸污染检查。
+    $talosSettings = Join-Path $env:APPDATA 'TalosMarginCall\talos-settings.json'
+    $settingsBak = $null
+    $settingsMoved = $false
+    if (Test-Path -LiteralPath $talosSettings) {
+      try {
+        $settingsBak = [IO.File]::ReadAllBytes($talosSettings)
+        Remove-Item -LiteralPath $talosSettings -Force
+        $settingsMoved = $true
+      } catch { }
+    }
     $env:TALOS_SMOKE = '1'
     $env:TALOS_SMOKE_JSON = $smokeJson
     $env:TALOS_SMOKE_OUT = $smokePng
@@ -191,6 +209,9 @@ if (-not $SkipSmoke) {
     Start-Sleep -Milliseconds 300
     if (-not $proc.HasExited) { try { $proc.Kill() } catch { } }
     Remove-Item Env:TALOS_SMOKE, Env:TALOS_SMOKE_JSON, Env:TALOS_SMOKE_OUT -ErrorAction SilentlyContinue
+    if ($settingsMoved) {
+      try { [IO.File]::WriteAllBytes($talosSettings, $settingsBak) } catch { }
+    }
 
     if (Test-Path $smokeJson) {
       $smokeRaw = [IO.File]::ReadAllText($smokeJson, [Text.Encoding]::UTF8)
@@ -205,13 +226,14 @@ if (-not $SkipSmoke) {
       Check 'F' '端口落在 TALOS 专用段 47328-47331' ([int]$sm.port -ge 47328 -and [int]$sm.port -le 47331) "port=$($sm.port)（Baker 占 47318-47321，存档命名空间天然隔离）"
       Check 'F' '窗口 1280×800（允许 DPI 取整）' (([int]$sm.window.width -ge 1276 -and [int]$sm.window.width -le 1300) -and [int]$sm.window.height -ge 790 -and [int]$sm.window.height -le 810) "$($sm.window.width)x$($sm.window.height)"
       Check 'F' '品牌串在 DOM 里'                ([bool]$pr.hasBrand) ''
-      Check 'F' 'rail 13 项'                     ($pr.railCount -eq 13) ("$($pr.railCount) 项: " + ($pr.railItems -join ','))
-      Check 'F' '13 个页面容器'                  ($pr.pageCount -eq 13) ("$($pr.pageCount) 个")
+      Check 'F' 'topnav 10 组'                   ($pr.topnavCount -eq 10) ("$($pr.topnavCount) 组: " + ($pr.navItems -join ','))
+      Check 'F' '16 个 #mc-page-* 页面'          ($pr.pageIdCount -eq 16 -and $pr.pageCount -eq 16) ("pageId=$($pr.pageIdCount), page=$($pr.pageCount)")
       Check 'F' '默认页有 .on'                   ($pr.pageOn -eq 1) ("on=$($pr.pageOn)")
       Check 'F' '16 个脚本已注册'                ($pr.scriptCount -eq 16) ("$($pr.scriptCount) 个")
       Check 'F' '引擎跑起来（day ≥ 1）'          ([int]$pr.day -ge 1) ("day=$($pr.day)")
-      Check 'F' '展示版本 0.2.0'                 ($sm.appVersion -eq '0.2.0') $sm.appVersion
-      Check 'F' 'runtime 展示版本 0.2.0'         ($pr.appVersion -match '0\.2\.0') $pr.appVersion
+      Check 'F' '展示版本 0.3.0'                 ($sm.appVersion -eq '0.3.0') $sm.appVersion
+      Check 'F' 'runtime 展示版本 0.3.0'         ($pr.appVersion -match '0\.3\.0') $pr.appVersion
+      Check 'F' 'UI 版本号显示 0.3.0'            ($pr.verText -eq '0.3.0') "$($pr.verText)"
       Check 'F' '存档命名空间仍 0.1.0-exp'       ($pr.saveVersion -eq '0.1.0-exp') $pr.saveVersion
       Check 'F' 'splash 已收起'                  (-not $pr.splashVisible) ("splashVisible=$($pr.splashVisible)")
       Check 'F' '有 canvas 图表'                 ($pr.canvasCount -ge 1) ("$($pr.canvasCount) 个")

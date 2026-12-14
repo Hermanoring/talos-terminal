@@ -791,9 +791,9 @@ body.mc.intl { --mc-up: var(--mc-ok); --mc-up-hi: var(--mc-ok-hi);
 
 ### 13.5 亮色主题（`html[data-theme="light"]`，暗色默认）
 
-全量 token 在 §20.1 重映射：`--mc-bg #FFFFFF`、`--mc-panel #FFFFFF`、`--mc-panel-2 #FAFAFA`、`--mc-panel-3 #F2F2F2`、`--mc-steel #FAFAFA`、`--mc-steel-2 #C9C9C9`、`--mc-line #D8D8D8`、`--mc-line-2 #C9C9C9`、`--mc-bone #191919`、`--mc-bone-2 #333333`、`--mc-dim #5E5E5E`、`--mc-dim-2 #4A4A4A`、`--mc-ink #FFFFFF`、`--mc-ink-1 #191919`、`--mc-ink-2 #626262`、`--mc-ink-3 #8A8A8A`、`--mc-paper #F2F2F2`、`--mc-paper-1/2/3 #FAFAFA/#F2F2F2/#E5E5E5`、`--mc-hazard #7A6E00`（深墨黄文字；填充仍 `--mc-signal #FFFA00`）、`--mc-hazard-hi #948600`、`--mc-hazard-lo #B3A400`、`--mc-on-signal #191919`、`--mc-red #c8452f`、`--mc-red-hi #B8381F`、`--mc-ok/--mc-dn #2E7D32`、`--mc-ok-hi/--mc-dn-hi #1F6B2A`、`--mc-cool #1F6F96`、`--mc-flat #5E5E5E`；半透明派生改深墨黄/深墨/浅灰；`--mc-grid` 改 `rgba(25,25,25,.055)`；`--mc-scanline` 改 `rgba(0,0,0,.12)`；阴影/发光改亮色版本；`color-scheme: light`（压过 `mc-app.css` 的 `:root{color-scheme:dark}`，因选择器特异性更高）。角色色两主题同值，亮底只作填充/边线。
+全量 token 在 §20.1 重映射（现行为 v0.3 暖纸值，见 `app/css/mc-theme.css:3304` 起；v0.2 的 `#FFFFFF/#FAFAFA` 纯白值已被替换）：`--mc-bg #f3f0e6`、`--mc-ink #fffdf7`、`--mc-panel #fffdf7`、`--mc-panel-2 #ece8dc`、`--mc-panel-3 #e4dfd2`、`--mc-card #fffdf7`、`--mc-steel #e6e2d5`、`--mc-steel-2 #b8b3a3`、`--mc-line #c9c4b4`、`--mc-line-2 #a9a493`、`--mc-bone #17191e`、`--mc-bone-2 #3a3d42`、`--mc-dim #595d64`、`--mc-dim-2 #454950`、`--mc-ink-1 #17191e`、`--mc-ink-2 #3a3d42`、`--mc-ink-3 #595d64`、`--mc-paper #ece8dc`、`--mc-paper-1/2/3 #fffdf7/#ece8dc/#e0dbcd`、`--mc-hazard #6f6700`（深墨黄文字；填充仍 `--mc-signal #FFFA00`）、`--mc-hazard-hi #8a8000`、`--mc-hazard-lo #565000`、`--mc-on-signal #17191e`、`--mc-red #c9382a`、`--mc-red-hi #a92b1f`、`--mc-ok/--mc-dn #1f7a44`、`--mc-ok-hi/--mc-dn-hi #176338`、`--mc-up #c9382a`、`--mc-up-hi #a92b1f`、`--mc-cool #1e63b8`、`--mc-flat var(--mc-dim)`；半透明派生改深墨黄/深墨/浅灰（如 `--mc-hazard-a04..a40 rgba(111,103,0,.04...40)`、`--mc-bone-a06..a14 rgba(23,25,30,.05...12)`、`--mc-line-a55 rgba(201,196,180,.78)`、`--mc-ink-a82 rgba(23,25,30,.55)`）；`--mc-grid` 改 `rgba(23,25,30,.06)`；`--mc-scanline` 改 `rgba(0,0,0,.10)`；阴影/发光改亮色版本；`color-scheme: light`（压过 `mc-app.css` 的 `:root{color-scheme:dark}`，因选择器特异性更高）。角色色两主题同值，亮底只作填充/边线；K 线 13 个 token（`--mc-k-*`）见 `mc-theme.css:3401-3413` 与 §14.2。
 
-亮色组件补丁（§20.2）：选中/主按钮/主标签/警示标签/舞台选项/激活 rail 项统一 signal 黄填充 + `#191919` 文字/内描边；`::selection` 同；`--mc-hazard-band` 系列用 signal/on-signal 条纹；rail 顶标/激活徽章换色；rail/top/page__hd/stage__panel 背景改浅色渐变；ticket--paper 边框、card--ink 底色、tbx-cmdk 遮罩、badge-n 换色。
+亮色组件补丁（§20.2）：选中/主按钮/主标签/警示标签/舞台选项/激活 rail 项统一 signal 黄填充 + `#17191e` 文字/内描边；`::selection` 同；`--mc-hazard-band` 系列用 signal/on-signal 条纹；rail 顶标/激活徽章换色；rail/top/page__hd/stage__panel 背景改暖白渐变；ticket--paper 边框、card--ink 底色、tbx-cmdk 遮罩、badge-n 换色。
 
 **对比度实测**（WCAG 相对亮度计算）：
 
@@ -839,8 +839,213 @@ body.mc.intl { --mc-up: var(--mc-ok); --mc-up-hi: var(--mc-ok-hi);
 
 ### 13.8 已知限制 / 偏差
 
-1. **运行时切主题不自动重绘 canvas**：`ui.js` 的 spark 空态文字与 `chart.js` K 线在绘制时读取 `--mc-*`，切换 `data-theme` 后已有 canvas 像素不更新，需重渲染当前页（`MCUI.go('overview')`）或刷新；本次截图 03 即为「切主题后调用 `MCUI.go('overview')` 重绘」所得（若切主题前未重渲染，空态文字会残留暗色）。应用内暂无主题切换/持久化 JS（`app/js/**` 不在本次写作用域），后续需在 app 层加 `data-theme` 管理与 canvas 重绘。
+1. **运行时切主题不自动重绘 canvas**：`ui.js` 的 spark 空态文字与 `chart.js` K 线在绘制时读取 `--mc-*`，切换 `data-theme` 后已有 canvas 像素不更新，需重渲染当前页（`MCUI.go('overview')`）或刷新；本次截图 03 即为「切主题后调用 `MCUI.go('overview')` 重绘」所得（若切主题前未重渲染，空态文字会残留暗色）。**v0.3 已实装主题切换/持久化**：`html[data-theme]` + `MCUI.setTheme/themeGet`（`app/js/ui.js:1081` 设置/移除 `data-theme`，`ui.js:1091` 写 `localStorage['mc.talos.theme']`，`ui.js:1101` `themeInit` 启动恢复，`ui.js:1321` `theme-toggle` 动作）；v0.2 时期「应用内暂无主题切换/持久化 JS」的描述已过期。
 2. **旧值保留偏差**：为满足对比度，亮色 `--mc-hazard` 映射为深墨黄 `#7A6E00`（signal 黄仍用于填充），亮色 `--mc-ink-3` 为 `#8A8A8A`（3.45:1，仅三级）；暗色 `--mc-cool` 使用文字安全变体 `#4A9CC4`（角色填充用 `--mc-c-data #2A84B4`）；`--mc-up` 保持 `#c8452f`，文字类 `.mc-up/.mc-stat--up b/.mc-kpi--up .mc-kpi__v/.tbx-dir[data-dir="up"]` 在 §20 统一改用 `--mc-up-hi`（暗 `#e4604a` 5.33:1 / 亮 `#B8381F` 5.80:1），图例色块仍用 `--mc-up`。
 3. **旧硬编码 rgba 未全部 token 化**：`.mc-tbl tr.on/tr[data-sel]` 的 `rgba(242,192,36,.09)`、`.mc-tag--cool` 的 `rgba(111,143,150,…)`、`.mc-btn--sell:hover` 的 `rgba(125,143,94,.26)` 仍为旧暖色/冷色常量（保留不改以降低回归面；亮色下表现为暖黄/冷蓝淡底，不影响可读性）。
 4. **任务单 §12 编号**：因原文档已有 §12，本节顺延为 §13。
-5. `--mc-ink` 语义双用（暗色作黄底黑字、亦作最深底）：亮色下 `--mc-ink=#FFFFFF` 会把旧规则里的黄底文字/边框变白，§20.2 已逐个覆写已知类（rail 激活、top 分段、seg、主按钮、tag--solid、hazard-band--label、stage choice、selection）；若 JS 未来新增使用 `color: var(--mc-ink)` 位于黄底上的类，请改用 `--mc-on-signal`。
+5. `--mc-ink` 语义双用（暗色作黄底黑字、亦作最深底）：亮色下 `--mc-ink=#fffdf7`（v0.3 暖纸近白）仍会把旧规则里的黄底文字/边框变白，§20.2 已逐个覆写已知类（rail 激活、top 分段、seg、主按钮、tag--solid、hazard-band--label、stage choice、selection）；若 JS 未来新增使用 `color: var(--mc-ink)` 位于黄底上的类，请改用 `--mc-on-signal`。
+
+---
+
+## 14. v0.3 提亮主题 / 顶部导航 / K 线 token（art-v03）
+
+> 任务单称「§13（v0.3）」，本文档已有 §13（v0.2 Design System 变更），故顺延为 §14。
+> 写作用域严格限定：只改 `app/css/mc-theme.css` 与本节（`docs/theme-notes.md`），并新增截图
+> `shot-ef/v03/art-*.png`。未改 `app/index.html`、`app/js/**`、`app/css/mc-app.css`、`test/**`、`desktop/**`、`android/**`。
+> 旧类名 / 绑定 id / 旧 `--mc-*` 变量名全部保留并映射到新值；新增内容集中在 `mc-theme.css` §1.14 与 §21。
+
+### 14.1 改动位置与原因
+
+| 位置（`app/css/mc-theme.css`） | 改了什么 | 原因 |
+|---|---|---|
+| 文件头（1-48 行）、§1 令牌区（51-328 行） | 版本 `0.3.0`、目录补 18-21；§1.1/1.1b/1.1c/1.2/1.4/1.9 全部换 v0.3 深炭提亮色板；新增 `--mc-card`、`--mc-info`、`--mc-warn`；派生半透明 RGB 随主色更新；新增 §1.14 K 线 token（312-327 行） | v0.2 的画布 `#000`/面板 `#141414` 在 1410×905 实机偏黑，正文与次档字对比虽达标但整体发闷；v0.3 契约改为 `#14161a / #1b1e24 / #22262e / #242933` 四层面板，旧变量名就地改值，避免断引用 |
+| §2 `html` 背景（335-346 行） | 黄光晕 α .055 + 冷蓝补光 α .04 + 底部压底 `.42`（旧 `.85`） | 顶部保留一点 signal 氛围光，但压底减半，避免下半屏发黑 |
+| §4 `.mc-rail`、§5 `.mc-top`、§6 `.mc-page__hd`、§7 `.mc-card`、§8 `tr.on`、§9 买卖 hover、§16 tbx selected（369-3300 行区间） | rail/top/page__hd 背景改 `#1d2129/#20242c` 一档；`.mc-card` 底色由 `--mc-panel-2` 改 `var(--mc-card)`；选中行/按钮 hover 改 `var(--mc-hazard-a12/a07)`、`rgba(255,107,90,…)`、`rgba(87,214,141,…)` | 旧硬编码 `#111210/#16170f` 是暖黑/近黑，换成新深炭层；卡片比面板亮一档（`#242933`）形成层次 |
+| §18 自检区 | 注释数值同步为 v0.3（`--mc-on-signal` 对比度等） | 避免文档与实测脱节 |
+| §20.1 亮色 token（3301-3415 行） | 整块重写：暖纸底 `#f3f0e6` + 近白面板 `#fffdf7`；全部旧变量名给出亮色值；同步 13 个 K 线 token | v0.2 亮色为纯白 `#FFFFFF/#FAFAFA`，与暖纸角色/票据不统一；v0.3 用暖纸底提亮，正文深墨 `#17191e` |
+| §20.2 亮色组件补丁（3416 行起） | rail/top/page__hd/stage__panel 背景改暖白渐变；tbx-cmdk 遮罩、ticket 边框、card--ink、badge-n、内描边 `rgba(23,25,30,.22)`；`.mc-hazard` 深墨黄文字 `#6f6700` | 纯白渐变与 `#FFFFFF` 不协调；旧 `rgba(25,25,25,…)` 换成新墨色 |
+| 新增 §21（3694-4134 行） | 21.1 `.mc-topnav*`、21.2 `.mc-kline-*`、21.3 亮色补丁 | 见 14.7 结构与 14.6 暗亮差异 |
+| §15 `.mc-tag--cool`（1545 行） | `rgba(111,143,150,…)` → `rgba(99,179,255,.45/.1)` | v0.2 遗留旧冷色常量；随 `--mc-cool` 改为 `#63b3ff` 一并收口 |
+
+全文件 `--mc-*:` 定义去重 **195** 个（`:root` 193、亮色覆盖约 99 个）；旧暖色/纯黑常量扫描仅剩 `.mc-role-bg-*` 的 `color:#FAFAFA`（角色色填充上的白字，保留）与 3 处 `rgba(99,179,255,…)`。
+
+### 14.2 Token 表（暗色默认 / 亮色 `html[data-theme="light"]`）
+
+#### 14.2.1 核心与派生
+
+| 变量 | 暗色（v0.3） | 亮色（v0.3） | 说明 |
+|---|---|---|---|
+| `--mc-bg` | `#14161a` | `#f3f0e6` | 画布底 |
+| `--mc-panel` | `#1b1e24` | `#fffdf7` | 面板底 |
+| `--mc-panel-2` | `#22262e` | `#ece8dc` | 次级面板 / 表头 |
+| `--mc-panel-3` | `#2a2f39` | `#e4dfd2` | 悬浮 / 键帽 |
+| `--mc-card` | `#242933` | `#fffdf7` | 卡片（新增；比面板亮一档） |
+| `--mc-steel` | `#2e3440` | `#e6e2d5` | 结构面 |
+| `--mc-steel-2` | `#4f5765` | `#b8b3a3` | 结构亮部 / hover 描边 |
+| `--mc-bone` | `#f3f0e6` | `#17191e` | 主文字 |
+| `--mc-bone-2` | `#d8d5ca` | `#3a3d42` | 正文次档 |
+| `--mc-dim` | `#a8ab9f` | `#595d64` | 次级文字 |
+| `--mc-dim-2` | `#bcbfb2` | `#454950` | 小字号辅助 |
+| `--mc-line` | `#3d434d` | `#c9c4b4` | 1px 缝线 |
+| `--mc-line-2` | `#5a626e` | `#a9a493` | 强调缝线 / 卡片描边 |
+| `--mc-ink` | `#0f1115` | `#fffdf7` | 最深表面 / 画布内胆（非纯黑） |
+| `--mc-signal` | `#FFFA00` | `#FFFA00` | 信号黄（仅填充/描边/关键状态） |
+| `--mc-on-signal` | `#15171c` | `#17191e` | 黄底唯一指定文字色 |
+| `--mc-hazard` | `var(--mc-signal)` | `#6f6700` | 旧名保留；亮色映射深墨黄作文字 |
+| `--mc-hazard-hi` | `#ffff55` | `#8a8000` | 黄亮部（亮色仅作填充/边线） |
+| `--mc-hazard-lo` | `#c9c400` | `#565000` | 黄暗部 / 次级强调 |
+| `--mc-red` / `--mc-up` | `#ff6b5a` | `#c9382a` | 涨 / 危险红 |
+| `--mc-up-hi` | `#ff8a7a` | `#a92b1f` | 涨文字色 |
+| `--mc-ok` / `--mc-dn` / `--mc-down` | `#57d68d` | `#1f7a44` | 跌 / 通过绿（`--mc-down`/`--mc-green` 为 `--mc-dn` 别名，保留） |
+| `--mc-dn-hi` / `--mc-ok-hi` | `#7fe3a8` | `#176338` | 跌文字色 |
+| `--mc-info` / `--mc-cool` | `#63b3ff` | `#1e63b8` | 情报蓝（新增 `--mc-info`，`--mc-cool` 保留） |
+| `--mc-warn` | `#ffb347` | `#9a5a00` | 警告琥珀（新增） |
+| `--mc-flat` | `var(--mc-dim)` | `var(--mc-dim)` | 平盘 |
+| 中性阶 `--mc-neutral-0..10` | `#0f1115,#14161a,#1b1e24,#22262e,#2a2f39,#3d434d,#4f5765,#6b7280,#a8ab9f,#d8d5ca,#f3f0e6` | 亮色反转暖纸阶（`#fffdf7`→`#17191e`，详见 §20.1） | 旧变量名保留 |
+| `--mc-paper-1/2/3` | `#f3f0e6 / #e9e5d9 / #dcd7c8` | `#fffdf7 / #ece8dc / #e0dbcd` | 票据纸 |
+| `--mc-ink-1/2/3` | `#f3f0e6 / #d8d5ca / #a8ab9f` | `#17191e / #3a3d42 / #595d64` | 文字 ink 阶 |
+| `--mc-grid` | `rgba(243,240,230,.055)` 2 层 48px | `rgba(23,25,30,.06)` 2 层 48px | 工程网格 |
+| `--mc-scanline` | `rgba(0,0,0,.22)` | `rgba(0,0,0,.10)` | 仅 `.mc-scan`/`.mc-top` |
+| 半透明派生 | `hazard-a04..a40` 改 `rgba(255,250,0,…)`；`bone-a06/a10/a14` 改 `rgba(243,240,230,…)`；`red-a*` 改 `rgba(255,107,90,…)`；`ok-a*` 改 `rgba(87,214,141,…)`；`line-a55` 改 `rgba(61,67,77,.78)`；`ink-a82` 改 `rgba(15,17,21,.82)` | 深墨黄 `rgba(111,103,0,…)`、墨 `rgba(23,25,30,…)`、`rgba(201,56,42,…)`、`rgba(31,122,68,…)`、`rgba(201,196,180,.78)`、`rgba(23,25,30,.55)` | 旧名全部保留 |
+
+#### 14.2.2 K 线专用 token（§1.14 暗色 315-327 行 / §20.1 亮色）
+
+| 变量 | 暗色 | 亮色 | 用途（chart.js v2 读取） |
+|---|---|---|---|
+| `--mc-k-up` | `#ff6b5a` | `#c9382a` | 阳线实体 |
+| `--mc-k-down` | `#57d68d` | `#1b7d44` | 阴线实体 |
+| `--mc-k-wick` | `#cfd2c6` | `#6b6f78` | 影线 |
+| `--mc-k-grid` | `#3b4350` | `#d5d0c2` | 图表网格 |
+| `--mc-k-ma5` | `#ffb347` | `#9a5a00` | MA5 |
+| `--mc-k-ma10` | `#63b3ff` | `#1e63b8` | MA10 |
+| `--mc-k-ma20` | `#c9a7ff` | `#7a4fd0` | MA20 |
+| `--mc-k-vol-up` | `#ef6c5b` | `#c9382a` | 放量阳柱 |
+| `--mc-k-vol-down` | `#4fc489` | `#1a7a41` | 放量阴柱 |
+| `--mc-k-crosshair` | `#FFFA00` | `#7a7000` | 十字光标 |
+| `--mc-k-marker-high` | `#ffb347` | `#9a5a00` | 高点标记 |
+| `--mc-k-marker-low` | `#63b3ff` | `#1e63b8` | 低点标记 |
+| `--mc-k-marker-trade` | `#FFFA00` | `#6f6700` | 成交标记 |
+
+### 14.3 对比度实测（WCAG 相对亮度）
+
+脚本：`D:\Baker\_art_v03_tmp\final-contrast.js`（Node 24，纯 `hex → 相对亮度 → (L1+.05)/(L2+.05)`）。
+
+| 组合（前景 / 背景） | 暗色 | 亮色 | 结论 |
+|---|---|---|---|
+| `bone` / `bg` | **15.89** | **15.42** | ✅ 正文 |
+| `bone` / `panel` | **14.64** | **17.29** | ✅ |
+| `bone` / `panel-2` | **13.30** | **14.35** | ✅ |
+| `bone` / `card` | **12.79** | **17.29** | ✅ |
+| `bone-2` / `panel` | **11.36** | **10.72** | ✅ 次档正文 |
+| `bone-2` / `panel-2` | **10.32** | **8.90** | ✅ |
+| `bone-2` / `card` | **9.92** | **10.72** | ✅ |
+| `dim` / `bg` | **7.75** | **5.80** | ✅ |
+| `dim` / `panel` | **7.15** | **6.50** | ✅ |
+| `dim` / `panel-2` | **6.49** | **5.40** | ✅ |
+| `dim` / `card` | **6.24** | **6.50** | ✅ v0.2 暗色 5.34 → 6.24 |
+| `dim-2` / `panel-2` | **8.11** | **7.38** | ✅ |
+| `signal` / `panel` | **15.05** | 1.09（仅填充色，亮色不作文字） | ✅ 暗色 |
+| `signal` / `card` | **13.14** | — | ✅ |
+| `on-signal` / `signal` | **16.16** | **15.85** | ✅ 黄底文字 |
+| `up` / `panel`（`card`） | **5.97**（5.21） | **5.06** | ✅ |
+| `up-hi` / `panel` | **7.29** | **6.76** | ✅ |
+| `down` / `panel`（`card`） | **9.07**（7.92） | **5.26** | ✅ |
+| `down-hi` / `panel` | **10.70** | **7.17** | ✅ |
+| `info` / `panel`（`card`） | **7.49**（6.54） | **5.85** | ✅ |
+| `warn` / `panel`（`card`） | **9.37**（8.19） | **5.38** | ✅ |
+| `hazard` / `bg` / `panel` / `panel-2` | —（= signal） | **5.09 / 5.71 / 4.74** | ✅ 亮色黄字 |
+| `line` / `panel` | 1.68 | 1.71 | 仅缝线（非正文） |
+| `line-2` / `panel` | 2.71 | 2.45 | 仅描边（非正文，可见但不抢） |
+| K：`k-up` / `card` | **5.21** | **5.06** | ✅ |
+| K：`k-down` / `card` | **7.92** | **5.08** | ✅ |
+| K：`k-wick` / `panel` | **10.88** | **4.95** | ✅ |
+| K：`k-grid` / `card`（`bg`） | 1.46（1.82） | 1.51（1.35） | 网格线（装饰，刻意低对比） |
+| K：`k-ma5` / `card` | **8.19** | **5.38** | ✅ |
+| K：`k-ma10` / `card` | **6.54** | **5.85** | ✅ |
+| K：`k-ma20` / `card` | **7.26** | **5.35** | ✅ |
+| K：`k-vol-up` / `card` | **4.84** | **5.06** | ✅ 暗色由 `#e0604f`(4.14) 提到 `#ef6c5b` |
+| K：`k-vol-down` / `card` | **6.66** | **5.29** | ✅ |
+| K：`k-crosshair` / `card` | **13.14** | **4.98** | ✅ |
+| K：`k-marker-high/low/trade` / `card` | **8.19 / 6.54 / 13.14** | **5.38 / 5.85 / 5.71** | ✅ |
+
+> 说明：亮色 `--mc-hazard-hi #8a8000` 对 `panel` 为 3.99，仅用于 `.mc-kline-tag--signal` 之外的旧规则背景/边框（1240-1241 行），不承载正文文字；若后续拿它做亮底正文色，请改用 `--mc-hazard`。
+
+### 14.4 黄色面积自查（像素阈值 R≥230 ∧ G≥220 ∧ B≤90，2px 步进）
+
+| 截图 | 尺寸 | 黄像素 / 抽样点 | 占比 |
+|---|---|---|---|
+| `shot-ef/v03/art-01-dark.png`（暗色 overview，来自 `mc-ui.js`） | 1410×905 | 1,771 / 319,365 | **0.55%** |
+| `shot-ef/v03/art-02-light.png`（亮色 overview，CDP 切主题） | 1440×1000 | 1,391 / 360,000 | **0.39%** |
+| `shot-ef/mc/22-kline.png`（暗色 K 线页，实机） | 1410×905 | 2,041 / 319,365 | **0.64%** |
+| `shot-ef/v03/art-04-topnav-kline-dark.png`（新类预览，暗） | 1440×1000 | 417 / 360,000 | **0.12%** |
+| `shot-ef/v03/art-03-topnav-kline-light.png`（新类预览，亮） | 1440×1000 | 176 / 360,000 | **0.05%** |
+
+均远低于 8% 上限。黄色仍集中在：激活 rail 项、顶栏「推进一日」主按钮、徽标圆点/细条，以及新导航的选中态底线与 `LIVE`/`BUY` 小标签（预览页黄占比反而更低）。新类没有整块 signal 大红大黄填充。
+
+### 14.5 纹理数
+
+| 层 | 数量 | 来源 |
+|---|---|---|
+| 全局工程网格 | 1 | `body::before` 使用 `--mc-grid`（48px、2 层线性渐变） |
+| 全局细颗粒 | 1 | `body::after` 使用 `--mc-grain-img`（SVG noise，opacity .08） |
+| 顶部导航条 | 0（仅 1 条线性渐变底 + 1 条 inset 高光） | 21.1；选中态仅 1 条极淡黄渐变（`hazard-a07 → transparent`） |
+| K 线面板 | 0（仅 2 层局部光晕渐变 + 1px mask 描边） | 21.2；面板底为 `--mc-panel` |
+| K 线画布网格 | 1（canvas 内由 `--mc-k-grid` 绘制） | 图表自身网格，不叠加到 DOM 背景 |
+
+**每屏纹理数 = 2（网格 + 颗粒）**，与 v0.2 一致；§21 未新增任何平铺纹理或扫描线层。
+
+### 14.6 暗 / 亮差异
+
+| 维度 | 暗色（默认） | 亮色 `html[data-theme="light"]` |
+|---|---|---|
+| 画布 | `#14161a` + 黄/冷蓝光晕 + 底部压底 `.42` | `#f3f0e6` + 黄/冷蓝光晕（α .05/.03，无压底） |
+| 面板层次 | `panel #1b1e24 < card #242933 < panel-3 #2a2f39 < ink #0f1115` | `bg #f3f0e6 < panel/card #fffdf7`，次级 `panel-2 #ece8dc` |
+| 文字 | `bone #f3f0e6` / `bone-2 #d8d5ca` / `dim #a8ab9f` | `bone #17191e` / `bone-2 #3a3d42` / `dim #595d64` |
+| 黄色语义 | `--mc-hazard = var(--mc-signal)` 直接作文字与描边（15:1） | 文字/描边用 `--mc-hazard #6f6700` 深墨黄（5.71:1），`--mc-signal` 仍作填充，黄底统一 `--mc-on-signal` |
+| 组件背景 | rail `#1d2129→#171a20`、top `#20242c→#181b21` | rail `#fbf9f2→#efebe0`、top `#fffdf7→#f5f2e9` |
+| 新导航/K 线 | 深炭底 + 信号黄高亮；K 线用亮色系 MA/影线 | 暖纸底 + 深墨黄高亮；K 线用深色系 MA/影线、网格 `#d5d0c2` |
+| 角色色/字号/切角/动效 | 与 v0.2 相同（`--mc-cut 10px`、200-400ms 硬边） | 同 |
+
+### 14.7 新类：预期 DOM 结构与允许变化
+
+`ui` 按以下类名搭 DOM；所有类均不覆盖 `.mc-card` / `.mc-panel` 既有定义（仅 `.mc-kline-panel` 自用同名 `--mc-cut-local`、`--mc-edge` 局部变量）。
+
+| 类 | 预期结构 | 允许的变化 / 备注 |
+|---|---|---|
+| `.mc-topnav` | `<nav class="mc-topnav" id="mc-topnav" aria-label="主导航">` 内放一级按钮组，可含 `.mc-topnav__spacer`；位于顶栏下、页面滚动区上方 | 也可用 `role="tablist"`；高度固定 46px、横向滚动由本类处理（隐藏滚动条）；**外层 grid 行由 `mc-app.css` 安排**（本类只设 `position:relative; z-index:var(--mc-z-top)`），无二级时不需要 `.mc-topnav__sub` |
+| `.mc-topnav__group` | `<button class="mc-topnav__group" type="button">` 内：英文小标（`<i>`/`<small>`/`.mc-topnav__en`）+ 中文主标（`<b>`/`<strong>`/`.mc-topnav__label` 或纯文本），可选 `.mc-topnav__badge` | 可换 `<div role="tab">`；英文小标可省略（纵向布局仍成立）；英文 9px mono 大写 `--mc-dim`，中文 13px `--mc-bone-2`；相邻组自动加 1px 竖线 |
+| `.mc-topnav__group.on` | 同上加 `on`（或 `aria-selected="true"` 的类同名状态） | 选中=关键状态：中文主标 `--mc-hazard`、底部 3px 黄线（inset `-3px 0 0 var(--mc-hazard)`）、左上 8px 切角 + 极淡黄顶光；**不做整块黄底**。若组内有角标，右上角让位 14px（`:has`） |
+| `.mc-topnav__badge` | `<span class="mc-topnav__badge">3</span>` 置于组内 | 默认绝对定位于右上角；数字等宽 9px、红底墨字、pill；空内容自动变 7px 圆点；`[hidden]` 隐藏；可加 `.mc-topnav__badge--inline` 改为中文主标后的行内角标；选中组内自动变 signal 黄底墨字 |
+| `.mc-topnav__sub` | `<div class="mc-topnav__sub" id="mc-subnav" role="tablist">`，紧跟 `.mc-topnav`，内放 `.mc-topnav__sub-btn` | 高 34px、panel 底 + 底线；`[hidden]` 或 `:empty` 自动不占位；横向可滚动（隐藏滚动条） |
+| `.mc-topnav__sub-btn` | `<button class="mc-topnav__sub-btn" type="button">行情总览</button>` | 可加 `<i>/<small>` 英文小标（继承按钮字色）；相邻按钮自动 1px 竖线（`line-a55`）；12px 中文；`[disabled]` 降透明度 .45 |
+| `.mc-topnav__sub-btn.on` | 加 `on` | 深墨黄/信号黄文字 + 底部 2px 黄线 + 极淡黄底渐变；`font-weight:600` |
+| `.mc-kline-panel` | `<section class="mc-kline-panel" aria-label="K 线图">` 内：`.mc-kline-toolbar` + `<canvas>` | 独立面板，**可与 `.mc-card` 叠加但互不依赖**；深炭底 `--mc-panel` + 1px 细描边（mask 技术同 `.mc-card`）+ 10px 双角切角；`> canvas { width:100%; display:block }`，**高度由 ui 给 canvas 或父容器**（chart.js 按容器高度取），本类不设死高度；内部只留 12px 内距与 8px 间距 |
+| `.mc-kline-toolbar` | `<div class="mc-kline-toolbar">` 内左侧 `.mc-kline-legend`、右侧若干 `.mc-kline-tag`（或周期按钮） | flex + wrap；`> .mc-kline-legend { margin-right:auto }`；下边 1px 虚线 `line-a55`；最小高 28px |
+| `.mc-kline-legend` | `<div class="mc-kline-legend"><span class="mc-kline-legend__ma5" data-ma="5">MA5 …</span>…` | 子项可为 `span/b/i`（或加 `[data-ma="5\|10\|20"]`、`.mc-kline-legend__ma5/10/20` 上色），自动前置 8×2 色条；数字等宽 `tabular-nums`；`.is-up/.is-down` 可用涨跌文字色 |
+| `.mc-kline-tag` | `<span class="mc-kline-tag">1D</span>`，可配 `--signal/--up/--down/--dim/--solid` 修饰类或单独 `--signal`/`--solid` | 高 20px、mono 10px 大写、细线 + 4px 双角切角；`--signal` 为黄字黄边淡黄底，`--solid` 为黄底墨字；`--up/--down` 用 `red-a10/40` + `ok-a10/40`；仅作状态/周期标签，不承载长句 |
+
+### 14.8 验收与产物（原文摘要）
+
+| 项 | 方法 | 结果 |
+|---|---|---|
+| CSS 括号配平 | Node 脚本（忽略注释/字符串后栈匹配） | **balanced: true**，0 处失配；文件 142,355 B / 4,134 行 |
+| BOM / U+FFFD | Node `buf[0]` 与 `text.includes('\uFFFD')` | **BOM: false，FFFD: false** |
+| 旧变量仍定义 | 扫描 `mc-theme.css` + 其余 app 引用，比对旧变量清单（含 `--mc-hazard*`、`--mc-dn*`、`--mc-cool`、`--mc-neutral-0..10`、`--mc-paper-*`、`--mc-ink-*`、所有 `--mc-*-a*` 派生等 78 项） | **缺失 0**；全量 `--mc-*:` 定义 **195** 个；引用 131 个中仅有 3 个动态/跨文件变量未在主题定义：`--mc-v`（ui.js 内联 set）、`--mc-book-depth`（pages.js 内联 set）、`--mc-book-depth-c`（mc-app.css 行 284-285 定义） |
+| 新 K 线 token | 暗色 `:root` / 亮色块分别检查 13 个 `--mc-k-*` | **missingKRoot: []，missingKLight: []** |
+| 新类定义 | 11 个类/状态选择器 | **缺失 0**（`.mc-topnav` 59 处、`.mc-kline-*` 44 处） |
+| 实机冒烟 `node test/mc-ui.js` | 23:10-23:11 首跑（48.1s）+ 23:13 终版 CSS 复跑（47.7s，Edge headless + 8851/9361） | **两次均 `ALL OK 198 checks`**，exit 0；13 页复检 0 空白 / 0 JS 错误 / 0 404 |
+| 运行时 token | CDP `Runtime.evaluate`（`shot-ef/v03` 探针，1440×1000，Edge Edg/159.0.4402.55） | 暗：`bg #14161a`、`panel #1b1e24`、`card #242933`、`bone #f3f0e6`、`hazard #FFFA00`、`k-vol-up #ef6c5b`、`htmlBg rgb(20,22,26)`、`panelBg rgb(36,41,51)`、`bodyColor rgb(243,240,230)`、`body::before` 仅网格、`body::after` opacity .08；亮：`bg #f3f0e6`、`panel #fffdf7`、`bone #17191e`、`hazard #6f6700`、`k-down #1b7d44`、`colorScheme light`、`bodyColor rgb(23,25,30)` |
+| 截图 | `shot-ef/v03/` + 探针输出 | `art-01-dark.png`（1410×905，复制自 `shot-ef/mc/01-overview.png`）、`art-02-light.png`（1440×1000，CDP 切 `data-theme=light` 并 `MCUI.go('overview')` 重绘）、`art-03-topnav-kline-light.png` / `art-04-topnav-kline-dark.png`（1440×1000，运行时注入的新类预览，非产品 DOM） |
+| 探针脚本 | 临时目录 `D:\Baker\_art_v03_tmp\`（不在仓库工作区范围） | `check-css.js`（结构扫描）、`final-contrast.js`（WCAG）、`yellow.py`（黄面积）、`art-shot.js`（CDP 截图）；可重跑 |
+
+### 14.9 已知限制 / 偏差
+
+1. **ui 并行改动尚未合入时验证**：运行 `mc-ui.js` 与截图时 `index.html` / `ui.js` / `pages.js` / `mc-app.css` 仍是 v0.2 结构（未见 `.mc-topnav` / `.mc-kline-panel` 真实 DOM）。新类仅通过探针注入预览验证（art-03/04），未做真实页面集成验收；`mc-app.css` 的 `.mc-app` grid 行由 ui 负责安排，若 ui 把 `.mc-topnav` 放在 `.mc-rail` 内部或滚动容器内，需要再核对高度/粘性。
+2. **chart.js v2 尚未改读新 K 线 token**：13 个 `--mc-k-*` 已在暗/亮定义并经 CDP 读取验证，但当前 `app/js/chart.js` 仍用自己的旧写法；画布实际换色需 chart 侧同步修改（本任务不改 JS）。
+3. **亮色 `--mc-signal #FFFA00` 对比度 1.09**：仅作填充色（黄底 + `--mc-on-signal` 墨字 15.85:1），不用于亮底文字；亮底强调文字统一走 `--mc-hazard #6f6700`。`--mc-hazard-hi #8a8000` 在 `#fffdf7` 上 3.99，仅用于填充/边框（旧规则 `.mc-...` 1240-1241 行），请勿用作正文文字色。
+4. **`--mc-k-grid` 刻意低对比**（暗 1.46 / 亮 1.51，对卡片）：作为网格装饰线，需可见但不抢蜡烛；若产品要求 3:1 非文本对比，可改亮色 `#b9b39f` / 暗色 `#4a5361`，但会提高网格存在感。
+5. **K 线网格/图例黄色面积**：`k-crosshair`、`k-marker-trade` 为 signal 黄（十字线/成交标记），画布内像素不计入截图黄面积扫描（截图里画布仅覆盖部分区域，art-03/04 为手绘示意）；真实 K 线图黄面积预计仍低于 1%。
+6. **旧变量名语义变化**：暗色 `--mc-hazard` 现为 `var(--mc-signal)`；`--mc-on-signal` 由 `#191919` 调为 `#15171c`（亮色 `#17191e`）；`--mc-card` 为新名，`.mc-card` 改用它；所有旧名仍在，旧页面依赖应无断色（运行时冒烟 13 页通过）。
+7. **亮色下 `.mc-tag--cool` 等少量旧常量**：本次顺带把 `rgba(111,143,150,…)` 换成 `rgba(99,179,255,…)`；其余角色类保持 v0.2 原样。
+8. **截图视口差异**：`art-01-dark` 来自 `mc-ui.js`（1410×905）；`art-02/03/04` 来自探针（1440×1000，Edge `--window-size=1440,1000` + `Emulation.setDeviceMetricsOverride`），因此上下排布略有差异属正常；`art-02` 亮色截图底部露出 v0.2 overview 的 CG 图（CG 资源不随主题变）。
+9. **任务单 §13 编号**：本文档已有 §13（v0.2），本节顺延为 §14（同 v0.2 时 §12→§13 的先例）。

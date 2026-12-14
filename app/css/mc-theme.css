@@ -2,11 +2,11 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    MARGIN CALL · TALOS —— 终末地工业终端皮肤 (mc-theme.css)
    ───────────────────────────────────────────────────────────────────────────
-   版本  0.1.0-exp        · 单文件、零依赖、纯 CSS（无 JS、无位图）
+   版本  0.3.0            · 单文件、零依赖、纯 CSS（无 JS、无位图）
    作用域  app/*.html 全站；只提供「皮肤 + 布局骨架 + 组件外观」，
            页面结构、路由、状态由 app/js 负责。
    风格    终末地（Arknights: Endfield）工业编辑风：
-             炭黑底 · 骨白字 · 信号黄强调 · 全直角 + 10px 切角
+             深炭底 · 骨白字 · 信号黄强调 · 全直角 + 10px 切角（v0.3 提亮）
              黑黄警示斜纹 · 工程网格/等高线/扫描线/颗粒 四层程序化背景
              三角/六边形几何符号、等宽数字、细黄条、票据与盖章
 
@@ -32,6 +32,10 @@
     6  页面 page / 分区           15  响应式
     7  卡片 card / 警示带         16  terminal-fx.js 兼容层 (.tbx-*)
     8  表格 tbl                  17  降级：prefers-reduced-motion / 强制色
+    9  按钮 / 表单 / 分页段       18  对比度速查（注释）
+    10 标签 / KPI / 计量条 / 票据 19  架构缺口补齐 / 打印 / toast
+    11 终端日志 / 对话框 / toast  20  v0.2 Design System
+    12 CG 剧情舞台 / 启动屏       21  v0.3 顶部导航 / K 线（本版新增）
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ═══ 0. 约定 ═══════════════════════════════════════════════════════════════
@@ -45,19 +49,21 @@
 
 /* ═══ 1. 令牌 ═══════════════════════════════════════════════════════════════ */
 :root {
-  /* ── 1.1 核心色板（v0.2：中性墨/纸 + signal 黄，旧变量名全部保留映射）── */
-  --mc-bg:         #000000;   /* 画布底（DS v2 bg）*/
-  --mc-bone:       #FAFAFA;   /* 主文字（= ink-1）*/
-  --mc-hazard:     #FFFA00;   /* 信号黄（= --mc-signal；亮色主题映射为深墨黄）*/
-  --mc-steel:      #1F1F1F;   /* 结构面 / 次级面板（= surface-2）*/
-  --mc-red:        #c8452f;   /* 涨/危险红（TALOS 涨红口径，映射 role-alert）*/
-  --mc-dim:        #8A8A8A;   /* 次级文字（= ink-3）*/
-  --mc-line:       #383838;   /* 1px 缝线 */
+  /* ── 1.1 核心色板（v0.3：深炭提亮 + 信号黄；旧变量名全部保留映射新值）── */
+  --mc-bg:         #14161a;   /* 画布底（v0.3）*/
+  --mc-bone:       #f3f0e6;   /* 主文字（= ink-1）*/
+  --mc-hazard:     var(--mc-signal); /* 信号黄（旧名保留；亮色主题映射为深墨黄）*/
+  --mc-steel:      #2e3440;   /* 结构面 / 次级面板 */
+  --mc-red:        #ff6b5a;   /* 涨/危险红（= --mc-up；TALOS 涨红口径）*/
+  --mc-dim:        #a8ab9f;   /* 次级文字（= ink-3；v0.3 提亮，≥4.5:1）*/
+  --mc-line:       #3d434d;   /* 1px 缝线 */
   --mc-cut:        10px;      /* 切角基准 */
 
-  /* ── 1.1b v0.2 语义/角色令牌（guide §3.1）───────────────────────────── */
-  --mc-signal:     #FFFA00;   /* 信号黄：只用于操作/选中/警示/关键数据一处 */
-  --mc-on-signal:  #191919;   /* 黄底唯一指定文字色 */
+  /* ── 1.1b v0.3 语义/角色令牌 ────────────────────────────────────────── */
+  --mc-signal:     #FFFA00;   /* 信号黄：只用于关键状态（选中/主操作/警示）*/
+  --mc-on-signal:  #15171c;   /* 黄底唯一指定文字色 */
+  --mc-info:       #63b3ff;   /* 情报 / 低亮提示蓝（v0.3 新增）*/
+  --mc-warn:       #ffb347;   /* 警告 / 关注琥珀（v0.3 新增）*/
   --mc-c-notice:   #FC6C00;   /* role-notice 提醒 */
   --mc-c-gain:     #BCE41D;   /* role-gain 增益 */
   --mc-c-data:     #2A84B4;   /* role-data 数据/情报 */
@@ -67,50 +73,51 @@
   --mc-c-special:  #904EF0;   /* role-special 特殊 */
 
   /* ── 1.1c 中性色阶（ink / paper / steel，至少 6 档）─────────────────── */
-  --mc-neutral-0:  #000000;
-  --mc-neutral-1:  #0A0A0A;
-  --mc-neutral-2:  #141414;
-  --mc-neutral-3:  #1F1F1F;
-  --mc-neutral-4:  #282828;
-  --mc-neutral-5:  #383838;
-  --mc-neutral-6:  #4A4A4A;
-  --mc-neutral-7:  #626262;
-  --mc-neutral-8:  #8A8A8A;
-  --mc-neutral-9:  #B3B3B3;
-  --mc-neutral-10: #FAFAFA;
-  --mc-ink-1:      #FAFAFA;   /* 文字 ink 阶（亮底）*/
-  --mc-ink-2:      #B3B3B3;
-  --mc-ink-3:      #8A8A8A;
-  --mc-paper-1:    #FAFAFA;
-  --mc-paper-2:    #F2F2F2;
-  --mc-paper-3:    #E5E5E5;
-  --mc-steel-1:    #1F1F1F;
-  --mc-steel-3:    #5C5C5C;
+  --mc-neutral-0:  #0f1115;
+  --mc-neutral-1:  #14161a;
+  --mc-neutral-2:  #1b1e24;
+  --mc-neutral-3:  #22262e;
+  --mc-neutral-4:  #2a2f39;
+  --mc-neutral-5:  #3d434d;
+  --mc-neutral-6:  #4f5765;
+  --mc-neutral-7:  #6b7280;
+  --mc-neutral-8:  #a8ab9f;
+  --mc-neutral-9:  #d8d5ca;
+  --mc-neutral-10: #f3f0e6;
+  --mc-ink-1:      #f3f0e6;   /* 文字 ink 阶（暗底）*/
+  --mc-ink-2:      #d8d5ca;
+  --mc-ink-3:      #a8ab9f;
+  --mc-paper-1:    #f3f0e6;
+  --mc-paper-2:    #e9e5d9;
+  --mc-paper-3:    #dcd7c8;
+  --mc-steel-1:    #2e3440;
+  --mc-steel-3:    #5a626e;
 
-  /* ── 1.2 派生色（v0.2 中性阶：深→浅）───────────────────────────────── */
-  --mc-ink:        #000000;   /* 最深表面：遮罩 / 输入框内胆 / 图表底 */
-  --mc-panel:      #141414;   /* 面板（= surface）*/
-  --mc-panel-2:    #1F1F1F;   /* 次级面板 / 表头（= surface-2）*/
-  --mc-panel-3:    #282828;   /* 悬浮 / 键帽（= panel-2）*/
-  --mc-steel-2:    #4A4A4A;   /* 结构亮部 / hover 描边 */
-  --mc-line-2:     #525252;   /* 强调缝线：表格外框 / 卡片描边 */
+  /* ── 1.2 派生色（v0.3：深炭 → 骨白，全部比 v0.2 提亮一档）────────────── */
+  --mc-ink:        #0f1115;   /* 最深表面：遮罩 / 输入框内胆 / 图表底（非纯黑）*/
+  --mc-panel:      #1b1e24;   /* 面板（= surface）*/
+  --mc-panel-2:    #22262e;   /* 次级面板 / 表头（= surface-2）*/
+  --mc-panel-3:    #2a2f39;   /* 悬浮 / 键帽（= panel-2）*/
+  --mc-card:       #242933;   /* 卡片面：比面板亮一档（v0.3 新增，.mc-card 使用）*/
+  --mc-steel-2:    #4f5765;   /* 结构亮部 / hover 描边 */
+  --mc-line-2:     #5a626e;   /* 强调缝线：表格外框 / 卡片描边 */
   --mc-line2:      var(--mc-line-2);
-  --mc-bone-2:     #B3B3B3;   /* 正文（ink-2）*/
-  --mc-dim-2:      #9E9E9E;   /* 小字号辅助 */
-  --mc-hazard-hi:  #FFFF55;   /* 黄的亮部：hover / 发光 */
-  --mc-hazard-lo:  #B8B200;   /* 黄的暗部：描边 / 次级强调 */
-  --mc-red-hi:     #e4604a;   /* 红的亮部：文字可读性 */
-  --mc-red-lo:     #8a2c1d;   /* 红的暗部 */
-  --mc-ok:         #7fc25a;   /* 跌/通过绿（TALOS 跌绿口径，映射 role-confirm）*/
-  --mc-ok-hi:      #9bd47c;
-  --mc-cool:       #4A9CC4;   /* 情报蓝文字变体（暗底 ≥4.5:1；填充用 --mc-c-data）*/
-  --mc-paper:      #F2F2F2;   /* 票据纸色（中性纸，仅 .mc-ticket--paper 用）*/
+  --mc-bone-2:     #d8d5ca;   /* 正文（ink-2）*/
+  --mc-dim-2:      #bcbfb2;   /* 小字号辅助 */
+  --mc-hazard-hi:  #ffff55;   /* 黄的亮部：hover / 发光 */
+  --mc-hazard-lo:  #c9c400;   /* 黄的暗部：描边 / 次级强调 */
+  --mc-red-hi:     #ff8a7a;   /* 红的亮部：文字可读性 */
+  --mc-red-lo:     #c14a3e;   /* 红的暗部 */
+  --mc-ok:         #57d68d;   /* 跌/通过绿（TALOS 跌绿口径，映射 role-confirm）*/
+  --mc-ok-hi:      #7fe3a8;
+  --mc-cool:       #63b3ff;   /* 情报蓝文字变体（= --mc-info）*/
+  --mc-paper:      #f3f0e6;   /* 票据纸色（仅 .mc-ticket--paper 用）*/
 
   /* 涨跌语义：国内习惯「红涨绿跌」（A 股口径）；--mc-down/--mc-green 为别名 */
-  --mc-up:         #c8452f;
-  --mc-up-hi:      #e4604a;
-  --mc-dn:         #7fc25a;
-  --mc-dn-hi:      #9bd47c;
+  --mc-up:         #ff6b5a;
+  --mc-up-hi:      #ff8a7a;
+  --mc-dn:         #57d68d;
+  --mc-dn-hi:      #7fe3a8;
   --mc-down:       var(--mc-dn);
   --mc-green:      var(--mc-dn);
   --mc-flat:       var(--mc-dim);
@@ -121,15 +128,15 @@
   --mc-hazard-a12: rgba(255, 250, 0, .12);
   --mc-hazard-a22: rgba(255, 250, 0, .22);
   --mc-hazard-a40: rgba(255, 250, 0, .40);
-  --mc-bone-a06:   rgba(250, 250, 250, .06);
-  --mc-bone-a10:   rgba(250, 250, 250, .10);
-  --mc-bone-a14:   rgba(250, 250, 250, .14);
-  --mc-red-a10:    rgba(200, 69, 47, .10);
-  --mc-red-a40:    rgba(200, 69, 47, .40);
-  --mc-ok-a10:     rgba(127, 194, 90, .10);
-  --mc-ok-a40:     rgba(127, 194, 90, .40);
-  --mc-line-a55:   rgba(56, 56, 56, .55);
-  --mc-ink-a82:    rgba(0, 0, 0, .82);
+  --mc-bone-a06:   rgba(243, 240, 230, .06);
+  --mc-bone-a10:   rgba(243, 240, 230, .10);
+  --mc-bone-a14:   rgba(243, 240, 230, .14);
+  --mc-red-a10:    rgba(255, 107, 90, .10);
+  --mc-red-a40:    rgba(255, 107, 90, .40);
+  --mc-ok-a10:     rgba(87, 214, 141, .10);
+  --mc-ok-a40:     rgba(87, 214, 141, .40);
+  --mc-line-a55:   rgba(61, 67, 77, .78);   /* 单元格分隔线：旧名保留，亮度略提 */
+  --mc-ink-a82:    rgba(15, 17, 21, .82);
 
   /* ── 1.3 危险斜纹（黑黄 45°，屏幕用 CSS 版，勿位图化）──────────────── */
   --mc-hazard-grad: repeating-linear-gradient(
@@ -144,10 +151,10 @@
   /* ── 1.4 程序化背景层（v0.2 纹理预算：每屏 ≤2 种 = 网格 + 细颗粒）──── */
   /* 等高线已停用（保留变量名，避免旧组件引用断色）*/
   --mc-contour: none;
-  /* 工程网格：单频 48px 细线，opacity .045（≤ .06）*/
+  /* 工程网格：单频 48px 细线，opacity .055（v0.3：可见但不抢戏）*/
   --mc-grid:
-    linear-gradient(rgba(250, 250, 250, .045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(250, 250, 250, .045) 1px, transparent 1px);
+    linear-gradient(rgba(243, 240, 230, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(243, 240, 230, .055) 1px, transparent 1px);
   --mc-grid-size: 48px 48px;
   --mc-grain-op: .04;
   --mc-scanline: repeating-linear-gradient(
@@ -224,10 +231,10 @@
 
   /* ── 1.9 描边 / 阴影 / 发光 ─────────────────────────────────────────── */
   --mc-bw: 1px;
-  --mc-shadow-1: 0 2px 0 rgba(0, 0, 0, .35), 0 10px 24px rgba(0, 0, 0, .45);
-  --mc-shadow-2: 0 18px 48px rgba(0, 0, 0, .62);
-  --mc-glow-hazard: 0 0 18px rgba(242, 192, 36, .34);
-  --mc-glow-red: 0 0 16px rgba(200, 69, 47, .35);
+  --mc-shadow-1: 0 2px 0 rgba(0, 0, 0, .28), 0 10px 24px rgba(0, 0, 0, .36);
+  --mc-shadow-2: 0 18px 48px rgba(0, 0, 0, .48);
+  --mc-glow-hazard: 0 0 18px rgba(255, 250, 0, .30);
+  --mc-glow-red: 0 0 16px rgba(255, 107, 90, .35);
   --mc-inset-line: inset 0 1px 0 var(--mc-hazard-a07);
 
   /* ── 1.10 尺寸骨架 ──────────────────────────────────────────────────── */
@@ -301,6 +308,23 @@
   --tbx-crt-op: .05;
   --tbx-toast-in: 200ms;
   --tbx-toast-top: calc(var(--mc-top-h) + 16px);
+
+  /* ── 1.14 K 线专用 token（chart.js v2 读取；值用 hex，canvas 兼容最稳）
+     暗色默认；亮色在 §20.1 重定义。--mc-k-grid 是图表网格线，
+     比 --mc-line 略暗，保证「可见但不和蜡烛抢」；量柱用 up/down 的柔化版。── */
+  --mc-k-up:           #ff6b5a;
+  --mc-k-down:         #57d68d;
+  --mc-k-wick:         #cfd2c6;
+  --mc-k-grid:         #3b4350;
+  --mc-k-ma5:          #ffb347;
+  --mc-k-ma10:         #63b3ff;
+  --mc-k-ma20:         #c9a7ff;
+  --mc-k-vol-up:       #ef6c5b;
+  --mc-k-vol-down:     #4fc489;
+  --mc-k-crosshair:    #FFFA00;
+  --mc-k-marker-high:  #ffb347;
+  --mc-k-marker-low:   #63b3ff;
+  --mc-k-marker-trade: #FFFA00;
 }
 
 /* ═══ 2. 重置与画布 ════════════════════════════════════════════════════════ */
@@ -312,11 +336,11 @@ html {
   -webkit-text-size-adjust: 100%;
   height: 100%;
   background-color: var(--mc-bg);
-  /* 画布底：底色 + 顶部两团极淡的黄光晕 + 底部压暗，制造纵深 */
+  /* 画布底（v0.3 提亮）：黄光晕 + 冷蓝补光 + 轻度压底（旧版 .85 纯黑压底会吃掉下半屏） */
   background-image:
-    radial-gradient(78% 52% at 14% -6%, rgba(242, 192, 36, .075), transparent 68%),
-    radial-gradient(52% 44% at 92% 4%, rgba(242, 192, 36, .045), transparent 70%),
-    radial-gradient(120% 70% at 50% 118%, rgba(0, 0, 0, .85), transparent 62%);
+    radial-gradient(78% 52% at 14% -6%, rgba(255, 250, 0, .055), transparent 68%),
+    radial-gradient(52% 44% at 92% 4%, rgba(99, 179, 255, .04), transparent 70%),
+    radial-gradient(120% 70% at 50% 118%, rgba(8, 10, 14, .42), transparent 66%);
   background-repeat: no-repeat;
   background-attachment: fixed;
 }
@@ -476,7 +500,7 @@ code, kbd, samp, pre { font-family: var(--mc-font-mono); font-size: .95em; }
   gap: var(--mc-sp-2);
   padding: var(--mc-sp-3) var(--mc-sp-2) var(--mc-sp-3);
   background:
-    linear-gradient(180deg, #14150e 0%, var(--mc-panel) 42%, #0c0d09 100%);
+    linear-gradient(180deg, #1d2129 0%, var(--mc-panel) 42%, #171a20 100%);
   border-right: var(--mc-bw) solid var(--mc-line);
   box-shadow: var(--mc-inset-line);
   min-height: 0;
@@ -512,7 +536,7 @@ code, kbd, samp, pre { font-family: var(--mc-font-mono); font-size: .95em; }
   background: var(--mc-hazard);
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
   position: relative;
-  filter: drop-shadow(0 0 6px rgba(242, 192, 36, .5));
+  filter: drop-shadow(0 0 6px rgba(255, 250, 0, .5));
 }
 .mc-rail__mark::after {
   content: "";
@@ -662,9 +686,9 @@ code, kbd, samp, pre { font-family: var(--mc-font-mono); font-size: .95em; }
   gap: var(--mc-sp-4);
   min-width: 0;
   padding: 0 var(--mc-sp-4);
-  background: linear-gradient(180deg, #15160f 0%, #0d0e0a 100%);
+  background: linear-gradient(180deg, #20242c 0%, #181b21 100%);
   border-bottom: var(--mc-bw) solid var(--mc-line);
-  box-shadow: 0 2px 0 var(--mc-hazard-a07), 0 8px 20px rgba(0, 0, 0, .45);
+  box-shadow: 0 2px 0 var(--mc-hazard-a07), 0 8px 20px rgba(0, 0, 0, .32);
 }
 /* 顶栏下缘的细警示斜纹：全局唯一一处"细黄条"母版 */
 .mc-top::after {
@@ -796,7 +820,7 @@ code, kbd, samp, pre { font-family: var(--mc-font-mono); font-size: .95em; }
   gap: var(--mc-sp-3);
   margin: calc(var(--mc-page-pad) * -1) calc(var(--mc-page-pad) * -1) 0;
   padding: var(--mc-sp-3) var(--mc-page-pad);
-  background: linear-gradient(180deg, rgba(11, 11, 10, .97), rgba(11, 11, 10, .88));
+  background: linear-gradient(180deg, rgba(20, 22, 26, .97), rgba(20, 22, 26, .90));
   border-bottom: var(--mc-bw) solid var(--mc-line);
   backdrop-filter: blur(6px);
 }
@@ -883,7 +907,7 @@ code, kbd, samp, pre { font-family: var(--mc-font-mono); font-size: .95em; }
   isolation: isolate;
   min-width: 0;
   padding: var(--mc-sp-4) var(--mc-sp-5);
-  background-color: var(--mc-panel);
+  background-color: var(--mc-card);
   background-image: linear-gradient(180deg, var(--mc-hazard-a04), transparent 64%);
   box-shadow: inset 0 0 0 1px var(--mc-edge);
   clip-path: polygon(
@@ -1133,7 +1157,7 @@ code, kbd, samp, pre { font-family: var(--mc-font-mono); font-size: .95em; }
 .mc-tbl tbody tr:hover td { background: var(--mc-hazard-a07); }
 .mc-tbl tbody tr.on td,
 .mc-tbl tbody tr[data-sel="1"] td {
-  background: rgba(242, 192, 36, .09);
+  background: var(--mc-hazard-a12);
   color: var(--mc-bone);
 }
 .mc-tbl tbody tr.on td:first-child,
@@ -1225,11 +1249,11 @@ code, kbd, samp, pre { font-family: var(--mc-font-mono); font-size: .95em; }
   border-color: var(--mc-red-a40);
   color: var(--mc-red-hi);
 }
-.mc-btn--danger:hover { background: rgba(200, 69, 47, .22); border-color: var(--mc-red); color: var(--mc-bone); }
+.mc-btn--danger:hover { background: rgba(255, 107, 90, .24); border-color: var(--mc-red); color: var(--mc-bone); }
 .mc-btn--buy  { background: var(--mc-red-a10); border-color: var(--mc-red-a40); color: var(--mc-red-hi); }
-.mc-btn--buy:hover  { background: rgba(200, 69, 47, .24); border-color: var(--mc-red); color: var(--mc-bone); }
+.mc-btn--buy:hover  { background: rgba(255, 107, 90, .26); border-color: var(--mc-red); color: var(--mc-bone); }
 .mc-btn--sell { background: var(--mc-ok-a10); border-color: var(--mc-ok-a40); color: var(--mc-ok-hi); }
-.mc-btn--sell:hover { background: rgba(125, 143, 94, .26); border-color: var(--mc-ok); color: var(--mc-bone); }
+.mc-btn--sell:hover { background: rgba(87, 214, 141, .24); border-color: var(--mc-ok); color: var(--mc-bone); }
 .mc-btn--sm { height: 24px; padding: 0 9px; font-size: var(--mc-fs-11); letter-spacing: var(--mc-ls-tight); }
 .mc-btn--lg { height: 38px; padding: 0 var(--mc-sp-6); font-size: var(--mc-fs-13); letter-spacing: var(--mc-ls-wide); }
 .mc-btn--block { display: flex; width: 100%; }
@@ -1518,7 +1542,7 @@ code, kbd, samp, pre { font-family: var(--mc-font-mono); font-size: .95em; }
 .mc-tag--hazard { border-color: var(--mc-hazard-a40); color: var(--mc-hazard); background: var(--mc-hazard-a07); }
 .mc-tag--red    { border-color: var(--mc-red-a40); color: var(--mc-red-hi); background: var(--mc-red-a10); }
 .mc-tag--ok     { border-color: var(--mc-ok-a40); color: var(--mc-ok-hi); background: var(--mc-ok-a10); }
-.mc-tag--cool   { border-color: rgba(111, 143, 150, .45); color: var(--mc-cool); background: rgba(111, 143, 150, .1); }
+.mc-tag--cool   { border-color: rgba(99, 179, 255, .45); color: var(--mc-cool); background: rgba(99, 179, 255, .1); }
 .mc-tag--steel  { border-color: var(--mc-line); color: var(--mc-bone-2); background: var(--mc-steel); }
 .mc-tag--solid  { border-color: var(--mc-hazard); background: var(--mc-hazard); color: var(--mc-ink); font-weight: 700; }
 .mc-tag--solid-red { border-color: var(--mc-red); background: var(--mc-red); color: var(--mc-bone); font-weight: 700; }
@@ -2683,7 +2707,7 @@ code, kbd, samp, pre { font-family: var(--mc-font-mono); font-size: .95em; }
   color: var(--mc-bone-2);
 }
 .tbx-table tbody tr[data-sel="1"] td {
-  background: rgba(242, 192, 36, .06);
+  background: var(--mc-hazard-a07);
 }
 .tbx-table tbody tr[data-sel="1"] td:first-child { box-shadow: inset 2px 0 0 var(--mc-hazard); }
 
@@ -2945,14 +2969,19 @@ body.tbx-motion-off::after { animation: none !important; }
   .mc-seg__btn.on { background: Highlight; color: HighlightText; }
 }
 
-/* ═══ 18. 对比度速查（WCAG 2.1，深底 #0b0b0a）═════════════════════════════
-   --mc-bone  #e8e2d0 on #0b0b0a ≈ 15.6:1  → 正文 / 标题，AAA
-   --mc-bone-2#cfc9b6 on #0b0b0a ≈ 11.9:1  → 表格正文，AAA
-   --mc-dim   #7d7a6a on #0b0b0a ≈  4.6:1  → 仅 ≥12px 辅助文字，AA（小字请用 --mc-dim-2）
-   --mc-dim-2 #9b9784 on #0b0b0a ≈  7.4:1  → 小号辅助，AAA
-   --mc-hazard#f2c024 on #0b0b0a ≈ 12.3:1  → 强调，AAA
-   --mc-red   #c8452f on #0b0b0a ≈  4.3:1  → 大字 / 图标；小字用 --mc-red-hi ≈ 6.2:1
-   --mc-ink   #070706 on --mc-hazard ≈ 12.9:1 → 黄块上的黑字，AAA
+/* ═══ 18. 对比度速查（WCAG 2.1，v0.3 实测；完整表见 docs/theme-notes.md §14.5）══
+   暗色（默认）：bg #14161a / panel #1b1e24 / panel-2 #22262e / card #242933
+   --mc-bone  #f3f0e6 on #14161a ≈ 15.89:1  → 正文 / 标题，AAA
+   --mc-bone  #f3f0e6 on #1b1e24 ≈ 14.64:1  → 面板正文，AAA
+   --mc-bone-2#d8d5ca on #1b1e24 ≈ 11.36:1  → 表格正文，AAA
+   --mc-dim   #a8ab9f on #1b1e24 ≈  7.15:1  → 次要文字，AAA（v0.2 仅 4.6:1，已提亮）
+   --mc-dim-2 #bcbfb2 on #22262e ≈  8.11:1  → 小号辅助，AAA
+   --mc-hazard#FFFA00 on #1b1e24 ≈ 15.05:1  → 强调，AAA
+   --mc-red   #ff6b5a on #1b1e24 ≈  5.97:1  → 图例 / 大字；文字用 --mc-red-hi ≈ 7.29:1
+   --mc-on-signal #15171c on #FFFA00 ≈ 16.16:1 → 黄块上的深字，AAA
+   亮色：bg #f3f0e6 / panel #fffdf7 / panel-2 #ece8dc
+   --mc-bone  #17191e on #fffdf7 ≈ 17.29:1；--mc-dim #595d64 on #ece8dc ≈ 5.40:1
+   --mc-hazard#6f6700 on #fffdf7 ≈  5.71:1；--mc-dim on #f3f0e6 ≈ 5.80:1
    ═══════════════════════════════════════════════════════════════════════ */
 
 /* ═══ 19. 架构缺口补齐（t3 追加：tooltip / 打印 / toast 堆栈）═════════════════
@@ -3271,47 +3300,63 @@ body.tbx-motion-off::after { animation: none !important; }
 /* ── 20.1 亮色主题令牌（html[data-theme="light"]；暗色为默认）──────────── */
 html[data-theme="light"] {
   color-scheme: light;
-  --mc-bg:         #FFFFFF;
-  --mc-ink:        #FFFFFF;
-  --mc-panel:      #FFFFFF;
-  --mc-panel-2:    #FAFAFA;
-  --mc-panel-3:    #F2F2F2;
-  --mc-steel:      #FAFAFA;
-  --mc-steel-2:    #C9C9C9;
-  --mc-line:       #D8D8D8;
-  --mc-line-2:     #C9C9C9;
-  --mc-bone:       #191919;
-  --mc-bone-2:     #333333;
-  --mc-dim:        #5E5E5E;
-  --mc-dim-2:      #4A4A4A;
-  --mc-ink-1:      #191919;
-  --mc-ink-2:      #626262;
-  --mc-ink-3:      #8A8A8A;
-  --mc-paper:      #F2F2F2;
-  --mc-paper-1:    #FAFAFA;
-  --mc-paper-2:    #F2F2F2;
-  --mc-paper-3:    #E5E5E5;
-  --mc-steel-1:    #FAFAFA;
-  --mc-steel-3:    #8A8A8A;
+  /* v0.3 亮色：暖纸底（#f3f0e6）+ 近白面板（#fffdf7），与暗色深炭同套 token */
+  --mc-bg:         #f3f0e6;
+  --mc-ink:        #fffdf7;
+  --mc-panel:      #fffdf7;
+  --mc-panel-2:    #ece8dc;
+  --mc-panel-3:    #e4dfd2;
+  --mc-card:       #fffdf7;
+  --mc-steel:      #e6e2d5;
+  --mc-steel-2:    #b8b3a3;
+  --mc-line:       #c9c4b4;
+  --mc-line-2:     #a9a493;
+  --mc-bone:       #17191e;
+  --mc-bone-2:     #3a3d42;
+  --mc-dim:        #595d64;
+  --mc-dim-2:      #454950;
+  --mc-ink-1:      #17191e;
+  --mc-ink-2:      #3a3d42;
+  --mc-ink-3:      #595d64;
+  --mc-paper:      #ece8dc;
+  --mc-paper-1:    #fffdf7;
+  --mc-paper-2:    #ece8dc;
+  --mc-paper-3:    #e0dbcd;
+  --mc-steel-1:    #e6e2d5;
+  --mc-steel-3:    #a9a493;
+  /* 中性阶同步为亮色（旧变量名全部保留）*/
+  --mc-neutral-0:  #fffdf7;
+  --mc-neutral-1:  #f3f0e6;
+  --mc-neutral-2:  #fffdf7;
+  --mc-neutral-3:  #ece8dc;
+  --mc-neutral-4:  #e4dfd2;
+  --mc-neutral-5:  #c9c4b4;
+  --mc-neutral-6:  #a9a493;
+  --mc-neutral-7:  #7c786d;
+  --mc-neutral-8:  #595d64;
+  --mc-neutral-9:  #3a3d42;
+  --mc-neutral-10: #17191e;
   --mc-signal:     #FFFA00;
-  --mc-on-signal:  #191919;
-  /* 黄字在亮底映射为深墨黄（#7A6E00 on #FFF = 5.2:1），黄底填充仍用 --mc-signal */
-  --mc-hazard:     #7A6E00;
-  --mc-hazard-hi:  #948600;
-  --mc-hazard-lo:  #B3A400;
-  --mc-red:        #c8452f;
-  --mc-red-hi:     #B8381F;
+  --mc-on-signal:  #17191e;
+  --mc-info:       #1e63b8;
+  --mc-warn:       #9a5a00;
+  /* 黄字在亮底映射为深墨黄（#6f6700 on #fffdf7 = 5.71:1），黄底填充仍用 --mc-signal */
+  --mc-hazard:     #6f6700;
+  --mc-hazard-hi:  #8a8000;
+  --mc-hazard-lo:  #565000;
+  --mc-red:        #c9382a;
+  --mc-red-hi:     #a92b1f;
   --mc-red-lo:     #8a2c1d;
-  --mc-ok:         #2E7D32;
-  --mc-ok-hi:      #1F6B2A;
-  --mc-up:         #c8452f;
-  --mc-up-hi:      #B8381F;
-  --mc-dn:         #2E7D32;
-  --mc-dn-hi:      #1F6B2A;
+  --mc-ok:         #1f7a44;
+  --mc-ok-hi:      #176338;
+  --mc-up:         #c9382a;
+  --mc-up-hi:      #a92b1f;
+  --mc-dn:         #1f7a44;
+  --mc-dn-hi:      #176338;
   --mc-down:       var(--mc-dn);
   --mc-green:      var(--mc-dn);
   --mc-flat:       var(--mc-dim);
-  --mc-cool:       #1F6F96;
+  --mc-cool:       #1e63b8;
   /* 角色色按 guide：两主题同值；亮底上只作填充/边线，不作小字正文色 */
   --mc-c-notice:   #FC6C00;
   --mc-c-gain:     #BCE41D;
@@ -3320,20 +3365,20 @@ html[data-theme="light"] {
   --mc-c-alert:    #F62A2A;
   --mc-c-confirm:  #00D872;
   --mc-c-special:  #904EF0;
-  --mc-hazard-a04: rgba(122, 110, 0, .04);
-  --mc-hazard-a07: rgba(122, 110, 0, .07);
-  --mc-hazard-a12: rgba(122, 110, 0, .12);
-  --mc-hazard-a22: rgba(122, 110, 0, .22);
-  --mc-hazard-a40: rgba(122, 110, 0, .40);
-  --mc-bone-a06:   rgba(25, 25, 25, .05);
-  --mc-bone-a10:   rgba(25, 25, 25, .08);
-  --mc-bone-a14:   rgba(25, 25, 25, .12);
-  --mc-red-a10:    rgba(200, 69, 47, .08);
-  --mc-red-a40:    rgba(200, 69, 47, .35);
-  --mc-ok-a10:     rgba(46, 125, 50, .08);
-  --mc-ok-a40:     rgba(46, 125, 50, .35);
-  --mc-line-a55:   rgba(216, 216, 216, .55);
-  --mc-ink-a82:    rgba(25, 25, 25, .55);
+  --mc-hazard-a04: rgba(111, 103, 0, .04);
+  --mc-hazard-a07: rgba(111, 103, 0, .07);
+  --mc-hazard-a12: rgba(111, 103, 0, .12);
+  --mc-hazard-a22: rgba(111, 103, 0, .22);
+  --mc-hazard-a40: rgba(111, 103, 0, .40);
+  --mc-bone-a06:   rgba(23, 25, 30, .05);
+  --mc-bone-a10:   rgba(23, 25, 30, .08);
+  --mc-bone-a14:   rgba(23, 25, 30, .12);
+  --mc-red-a10:    rgba(201, 56, 42, .08);
+  --mc-red-a40:    rgba(201, 56, 42, .35);
+  --mc-ok-a10:     rgba(31, 122, 68, .08);
+  --mc-ok-a40:     rgba(31, 122, 68, .35);
+  --mc-line-a55:   rgba(201, 196, 180, .78);
+  --mc-ink-a82:    rgba(23, 25, 30, .55);
   --mc-hazard-grad: repeating-linear-gradient(
     45deg, var(--mc-signal) 0 10px, var(--mc-on-signal) 10px 20px);
   --mc-hazard-grad-thin: repeating-linear-gradient(
@@ -3343,41 +3388,55 @@ html[data-theme="light"] {
   --mc-hazard-grad-v: repeating-linear-gradient(
     180deg, var(--mc-hazard-a40) 0 4px, transparent 4px 12px);
   --mc-grid:
-    linear-gradient(rgba(25, 25, 25, .055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(25, 25, 25, .055) 1px, transparent 1px);
+    linear-gradient(rgba(23, 25, 30, .06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(23, 25, 30, .06) 1px, transparent 1px);
   --mc-scanline: repeating-linear-gradient(
-    0deg, rgba(0, 0, 0, .12) 0 1px, transparent 1px 3px);
-  --mc-shadow-1: 0 2px 0 rgba(0, 0, 0, .06), 0 10px 24px rgba(0, 0, 0, .12);
-  --mc-shadow-2: 0 18px 48px rgba(0, 0, 0, .18);
-  --mc-glow-hazard: 0 0 0 1px rgba(122, 110, 0, .28);
-  --mc-glow-red: 0 0 16px rgba(200, 69, 47, .18);
-  --mc-inset-line: inset 0 1px 0 rgba(0, 0, 0, .04);
+    0deg, rgba(0, 0, 0, .10) 0 1px, transparent 1px 3px);
+  --mc-shadow-1: 0 2px 0 rgba(0, 0, 0, .05), 0 10px 24px rgba(0, 0, 0, .10);
+  --mc-shadow-2: 0 18px 48px rgba(0, 0, 0, .16);
+  --mc-glow-hazard: 0 0 0 1px rgba(111, 103, 0, .28);
+  --mc-glow-red: 0 0 16px rgba(201, 56, 42, .18);
+  --mc-inset-line: inset 0 1px 0 rgba(23, 25, 30, .04);
+  /* ── K 线 token（亮色；与 up/down/signal 协调，图表底 #fffdf7 上 ≥4.5:1）── */
+  --mc-k-up:           #c9382a;
+  --mc-k-down:         #1b7d44;
+  --mc-k-wick:         #6b6f78;
+  --mc-k-grid:         #d5d0c2;
+  --mc-k-ma5:          #9a5a00;
+  --mc-k-ma10:         #1e63b8;
+  --mc-k-ma20:         #7a4fd0;
+  --mc-k-vol-up:       #c9382a;
+  --mc-k-vol-down:     #1a7a41;
+  --mc-k-crosshair:    #7a7000;
+  --mc-k-marker-high:  #9a5a00;
+  --mc-k-marker-low:   #1e63b8;
+  --mc-k-marker-trade: #6f6700;
 }
 
 html[data-theme="light"] {
   background-image:
-    radial-gradient(78% 52% at 14% -6%, rgba(122, 110, 0, .05), transparent 68%),
-    radial-gradient(52% 44% at 92% 4%, rgba(122, 110, 0, .035), transparent 70%);
+    radial-gradient(78% 52% at 14% -6%, rgba(111, 103, 0, .05), transparent 68%),
+    radial-gradient(52% 44% at 92% 4%, rgba(30, 99, 184, .03), transparent 70%);
 }
 html[data-theme="light"] .mc-rail {
-  background: linear-gradient(180deg, #FAFAFA 0%, var(--mc-panel) 42%, #F2F2F2 100%);
+  background: linear-gradient(180deg, #fbf9f2 0%, var(--mc-panel) 42%, #efebe0 100%);
 }
 html[data-theme="light"] .mc-top {
-  background: linear-gradient(180deg, #FFFFFF 0%, #FAFAFA 100%);
+  background: linear-gradient(180deg, #fffdf7 0%, #f5f2e9 100%);
 }
 html[data-theme="light"] .mc-page__hd {
-  background: linear-gradient(180deg, rgba(255, 255, 255, .97), rgba(255, 255, 255, .88));
+  background: linear-gradient(180deg, rgba(255, 253, 247, .97), rgba(255, 253, 247, .90));
 }
 html[data-theme="light"] .mc-stage__panel {
-  background: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(250, 250, 250, .98));
+  background: linear-gradient(180deg, rgba(255, 253, 247, .95), rgba(243, 240, 230, .98));
 }
-html[data-theme="light"] .tbx-cmdk { background: rgba(25, 25, 25, .35); }
-html[data-theme="light"] .mc-ticket--paper { border-color: #C9C9C9; }
-html[data-theme="light"] .mc-card--ink { background-color: #F2F2F2; }
+html[data-theme="light"] .tbx-cmdk { background: rgba(23, 25, 30, .32); }
+html[data-theme="light"] .mc-ticket--paper { border-color: #c9c4b4; }
+html[data-theme="light"] .mc-card--ink { background-color: #ece8dc; }
 html[data-theme="light"] .mc-rail__btn.on .mc-rail__badge { background: var(--mc-on-signal); color: var(--mc-signal); }
-html[data-theme="light"] .mc-badge-n { background: var(--mc-c-alert); color: #191919; }
+html[data-theme="light"] .mc-badge-n { background: var(--mc-c-alert); color: var(--mc-on-signal); }
 
-/* ── 20.2 亮色组件补丁：signal 黄填充配 #191919 文字 ─────────────────── */
+/* ── 20.2 亮色组件补丁：signal 黄填充配 #17191e 文字 ─────────────────── */
 html[data-theme="light"] ::selection { background: var(--mc-signal); color: var(--mc-on-signal); }
 html[data-theme="light"] .mc-rail__btn.on,
 html[data-theme="light"] .mc-top__seg button.on,
@@ -3385,14 +3444,14 @@ html[data-theme="light"] .mc-seg__btn.on {
   background: var(--mc-signal);
   border-color: #C9C400;
   color: var(--mc-on-signal);
-  box-shadow: inset 0 0 0 1px rgba(25, 25, 25, .22);
+  box-shadow: inset 0 0 0 1px rgba(23, 25, 30, .22);
 }
 html[data-theme="light"] .mc-rail__btn.on::before { background: var(--mc-on-signal); }
 html[data-theme="light"] .mc-btn--primary {
   background: var(--mc-signal);
   border-color: #C9C400;
   color: var(--mc-on-signal);
-  box-shadow: inset 0 0 0 1px rgba(25, 25, 25, .22);
+  box-shadow: inset 0 0 0 1px rgba(23, 25, 30, .22);
 }
 html[data-theme="light"] .mc-btn--primary:hover {
   background: #F2EE00;
@@ -3630,4 +3689,445 @@ body::after {
     transition-duration: .01s !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ═══ 21. v0.3 顶部导航 / K 线面板（art 追加；不改旧类名与绑定 id）══════════
+   21.1 .mc-topnav 一级导航条 · .mc-topnav__sub 二级页签条
+   21.2 .mc-kline-panel / toolbar / legend / tag
+   21.3 亮色补丁（token 已覆盖大部分；只补少量硬编码渐变）
+   每个类的预期 DOM 与允许变化见 docs/theme-notes.md §14.2 / §14.3。
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── 21.1 顶部导航条 .mc-topnav ─────────────────────────────────────────
+   预期结构：
+   <nav class="mc-topnav" id="mc-topnav" aria-label="主导航">
+     <button class="mc-topnav__group on" data-nav="overview" type="button">
+       <i class="mc-topnav__en">OVERVIEW</i>      ← 英文小标（可省）
+       <b class="mc-topnav__label">总览</b>        ← 中文主标（必须一项）
+       <span class="mc-topnav__badge">3</span>     ← 可选角标
+     </button>
+     …
+     <span class="mc-topnav__spacer"></span>       ← 右侧留白（可省）
+   </nav>
+   允许变化：英文小标用 <i>/<small>/.mc-topnav__en 均可；中文主标用
+   <b>/<strong>/.mc-topnav__label 或直接纯文本；按钮也可以是 <div role="tab">。
+   高度固定 46px，横滚由本类负责（隐藏滚动条）；外层 grid 行由 ui 在
+   mc-app.css 里安排（本类不碰 .mc-app 的 grid 定义）。
+   ─────────────────────────────────────────────────────────────────────── */
+.mc-topnav {
+  position: relative;
+  z-index: var(--mc-z-top);
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  height: 46px;
+  padding: 0 var(--mc-sp-4);
+  background: linear-gradient(180deg, #1d2128 0%, #181b21 100%);
+  border-bottom: var(--mc-bw) solid var(--mc-line);
+  box-shadow: inset 0 1px 0 var(--mc-bone-a06);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.mc-topnav::-webkit-scrollbar { width: 0; height: 0; }
+
+.mc-topnav__spacer {
+  flex: 1 1 auto;
+  min-width: var(--mc-sp-3);
+  pointer-events: none;
+}
+
+/* 一级按钮：英文小标在上、中文主标在下；默认骨白-2，hover 提亮到骨白 */
+.mc-topnav__group {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  height: 100%;
+  padding: 0 var(--mc-sp-5);
+  border: 0;
+  background: transparent;
+  color: var(--mc-bone-2);
+  font-family: var(--mc-font-cn);
+  font-size: var(--mc-fs-13);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: .04em;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--mc-dur-200) var(--mc-ease),
+    background-color var(--mc-dur-200) var(--mc-ease);
+}
+/* 组间细线：只在相邻组之间画，不抢戏 */
+.mc-topnav__group + .mc-topnav__group::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 1px;
+  background: var(--mc-line);
+  pointer-events: none;
+}
+/* 带角标的组给右侧角标让位（角标默认绝对定位在右上角）*/
+.mc-topnav__group:has(> .mc-topnav__badge:not([hidden])) { padding-right: calc(var(--mc-sp-5) + 14px); }
+
+/* 英文小标：9px 等宽大写 + 字距，次要色 */
+.mc-topnav__group > i,
+.mc-topnav__group > small,
+.mc-topnav__group > .mc-topnav__en {
+  display: block;
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-9);
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: var(--mc-ls-wide);
+  text-transform: uppercase;
+  color: var(--mc-dim);
+  transition: color var(--mc-dur-200) var(--mc-ease);
+}
+/* 中文主标：13px，主色；若 ui 只放纯文本则继承 .mc-topnav__group 的字号/颜色 */
+.mc-topnav__group > b,
+.mc-topnav__group > strong,
+.mc-topnav__group > .mc-topnav__label {
+  display: block;
+  font-family: var(--mc-font-cn);
+  font-size: var(--mc-fs-13);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: .04em;
+  color: inherit;
+}
+.mc-topnav__group:hover {
+  color: var(--mc-bone);
+  background: var(--mc-bone-a06);
+}
+.mc-topnav__group:hover > i,
+.mc-topnav__group:hover > small,
+.mc-topnav__group:hover > .mc-topnav__en { color: var(--mc-dim-2); }
+.mc-topnav__group:focus-visible {
+  outline: 2px solid var(--mc-hazard);
+  outline-offset: -3px;
+}
+/* 选中态 = 关键状态：信号黄只落在 3px 底线 + 中文主标 + 淡黄顶光，不做整块黄 */
+.mc-topnav__group.on {
+  color: var(--mc-hazard);
+  background: linear-gradient(180deg, var(--mc-hazard-a07), transparent 72%);
+  box-shadow: inset 0 -3px 0 var(--mc-hazard);
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px);
+}
+.mc-topnav__group.on > i,
+.mc-topnav__group.on > small,
+.mc-topnav__group.on > .mc-topnav__en { color: var(--mc-hazard-lo); }
+.mc-topnav__group.on > b,
+.mc-topnav__group.on > strong,
+.mc-topnav__group.on > .mc-topnav__label { color: var(--mc-hazard); font-weight: 600; }
+
+/* 角标：右上角小圆点；文本数字等宽。空内容退化为 7px 圆点 */
+.mc-topnav__badge {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border: 1px solid var(--mc-ink);
+  border-radius: var(--mc-cut-pill);
+  background: var(--mc-red);
+  color: var(--mc-ink);
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-9);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.mc-topnav__badge[hidden] { display: none !important; }
+.mc-topnav__badge:empty { min-width: 7px; width: 7px; height: 7px; padding: 0; }
+.mc-topnav__group.on .mc-topnav__badge {
+  background: var(--mc-signal);
+  border-color: var(--mc-on-signal);
+  color: var(--mc-on-signal);
+}
+/* 允许的变化：内联角标（放在中文主标后面而非右上角）*/
+.mc-topnav__badge--inline {
+  position: static;
+  margin-left: var(--mc-sp-2);
+  border-color: transparent;
+}
+
+/* ── 二级页签条 .mc-topnav__sub ──────────────────────────────────────────
+   预期结构（紧跟在 .mc-topnav 之后、页面滚动区之前；无二级时整条 [hidden]）：
+   <div class="mc-topnav__sub" id="mc-subnav" role="tablist">
+     <button class="mc-topnav__sub-btn on" data-sub="market" type="button">行情</button>
+     …
+   </div>
+   高度 34px；按钮可含 <i>/<small> 英文小标（会继承按钮字色与 9px 字号）。
+   ─────────────────────────────────────────────────────────────────────── */
+.mc-topnav__sub {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+  height: 34px;
+  padding: 0 var(--mc-sp-4);
+  background: var(--mc-panel);
+  border-bottom: var(--mc-bw) solid var(--mc-line);
+  box-shadow: inset 0 1px 0 var(--mc-bone-a06);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.mc-topnav__sub::-webkit-scrollbar { width: 0; height: 0; }
+.mc-topnav__sub[hidden],
+.mc-topnav__sub:empty { display: none; }
+
+.mc-topnav__sub-btn {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mc-sp-3);
+  height: 100%;
+  padding: 0 var(--mc-sp-5);
+  border: 0;
+  background: transparent;
+  color: var(--mc-dim);
+  font-family: var(--mc-font-cn);
+  font-size: var(--mc-fs-12);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--mc-dur-200) var(--mc-ease),
+    background-color var(--mc-dur-200) var(--mc-ease);
+}
+.mc-topnav__sub-btn + .mc-topnav__sub-btn::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 1px;
+  background: var(--mc-line-a55);
+  pointer-events: none;
+}
+.mc-topnav__sub-btn:hover {
+  color: var(--mc-bone);
+  background: var(--mc-bone-a06);
+}
+.mc-topnav__sub-btn:focus-visible {
+  outline: 2px solid var(--mc-hazard);
+  outline-offset: -3px;
+}
+.mc-topnav__sub-btn.on {
+  color: var(--mc-hazard);
+  font-weight: 600;
+  background: linear-gradient(180deg, transparent 40%, var(--mc-hazard-a07) 100%);
+  box-shadow: inset 0 -2px 0 var(--mc-hazard);
+}
+.mc-topnav__sub-btn[disabled] {
+  color: var(--mc-dim);
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+/* ── 21.2 K 线面板 .mc-kline-panel ───────────────────────────────────────
+   预期结构（独立面板，也可与 .mc-card 叠加；不依赖、不覆盖 .mc-card/.mc-panel）：
+   <section class="mc-kline-panel" aria-label="K 线图">
+     <div class="mc-kline-toolbar">
+       <div class="mc-kline-legend">MA5 … MA10 … MA20 …</div>
+       <span class="mc-kline-tag">1D</span>
+       <span class="mc-kline-tag mc-kline-tag--signal">LIVE</span>
+     </div>
+     <canvas …></canvas>          ← 由 chart.js 绘制，样式不接管
+   </section>
+   深炭底 + 1px 细描边 + 10px 双角切角（沿用 .mc-card 的 mask 描边技术）。
+   ─────────────────────────────────────────────────────────────────────── */
+.mc-kline-panel {
+  --mc-edge: var(--mc-line);
+  --mc-cut-local: var(--mc-cut);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mc-sp-3);
+  min-width: 0;
+  padding: var(--mc-sp-4);
+  background-color: var(--mc-panel);
+  background-image:
+    linear-gradient(180deg, var(--mc-bone-a06) 0, transparent 40%),
+    radial-gradient(90% 60% at 100% 0, var(--mc-hazard-a04), transparent 70%);
+  box-shadow: inset 0 0 0 1px var(--mc-edge);
+  clip-path: polygon(
+    var(--mc-cut-local) 0,
+    100% 0,
+    100% calc(100% - var(--mc-cut-local)),
+    calc(100% - var(--mc-cut-local)) 100%,
+    0 100%,
+    0 var(--mc-cut-local)
+  );
+}
+.mc-kline-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 1px;
+  background: var(--mc-edge);
+  pointer-events: none;
+  clip-path: inherit;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+/* 面板内 canvas：铺满宽度，不设高度（chart.js 按容器/clientHeight 写属性）*/
+.mc-kline-panel > canvas {
+  display: block;
+  width: 100%;
+  min-height: 0;
+}
+
+/* 工具条：左侧图例，右侧按周期/状态标签；窄屏自动换行 */
+.mc-kline-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-sp-3);
+  flex-wrap: wrap;
+  min-width: 0;
+  min-height: 28px;
+  padding-bottom: var(--mc-sp-3);
+  border-bottom: 1px dashed var(--mc-line-a55);
+}
+.mc-kline-toolbar > .mc-kline-legend { margin-right: auto; }
+.mc-kline-toolbar > * { flex: 0 0 auto; }
+
+/* 图例：等宽数字 + 小色条；子元素为一项（span/b/i 均可）*/
+.mc-kline-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-sp-2) var(--mc-sp-5);
+  min-width: 0;
+  margin: 0;
+  color: var(--mc-dim);
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-10);
+  line-height: 1.4;
+  letter-spacing: var(--mc-ls-mono);
+  font-variant-numeric: tabular-nums;
+}
+.mc-kline-legend > span,
+.mc-kline-legend > b,
+.mc-kline-legend > i {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--mc-bone-2);
+  white-space: nowrap;
+}
+.mc-kline-legend > span::before,
+.mc-kline-legend > b::before,
+.mc-kline-legend > i::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 2px;
+  background: var(--mc-dim);
+}
+/* MA 图例项：.mc-kline-legend__ma5 / --ma10 / --ma20 或 [data-ma="5|10|20"] */
+.mc-kline-legend .mc-kline-legend__ma5,
+.mc-kline-legend [data-ma="5"] { color: var(--mc-k-ma5); }
+.mc-kline-legend .mc-kline-legend__ma5::before,
+.mc-kline-legend [data-ma="5"]::before { background: var(--mc-k-ma5); }
+.mc-kline-legend .mc-kline-legend__ma10,
+.mc-kline-legend [data-ma="10"] { color: var(--mc-k-ma10); }
+.mc-kline-legend .mc-kline-legend__ma10::before,
+.mc-kline-legend [data-ma="10"]::before { background: var(--mc-k-ma10); }
+.mc-kline-legend .mc-kline-legend__ma20,
+.mc-kline-legend [data-ma="20"] { color: var(--mc-k-ma20); }
+.mc-kline-legend .mc-kline-legend__ma20::before,
+.mc-kline-legend [data-ma="20"]::before { background: var(--mc-k-ma20); }
+/* 可选的涨跌读数颜色（与 K 线图例一致）*/
+.mc-kline-legend .is-up { color: var(--mc-up-hi); }
+.mc-kline-legend .is-down { color: var(--mc-dn-hi); }
+
+/* 标签：小切角 + 细线 + 等宽大写；--up/--down/--signal/--solid/--dim 变体 */
+.mc-kline-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border: var(--mc-bw) solid var(--mc-line-2);
+  background: var(--mc-panel-2);
+  color: var(--mc-bone-2);
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-10);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: var(--mc-ls-mono);
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  clip-path: polygon(
+    4px 0, 100% 0,
+    100% calc(100% - 4px), calc(100% - 4px) 100%,
+    0 100%, 0 4px);
+}
+.mc-kline-tag--up {
+  background: var(--mc-red-a10);
+  border-color: var(--mc-red-a40);
+  color: var(--mc-up-hi);
+}
+.mc-kline-tag--down {
+  background: var(--mc-ok-a10);
+  border-color: var(--mc-ok-a40);
+  color: var(--mc-dn-hi);
+}
+.mc-kline-tag--signal {
+  background: var(--mc-hazard-a12);
+  border-color: var(--mc-hazard);
+  color: var(--mc-hazard);
+  font-weight: 700;
+}
+.mc-kline-tag--dim {
+  background: transparent;
+  border-color: var(--mc-line);
+  color: var(--mc-dim);
+}
+.mc-kline-tag--solid {
+  background: var(--mc-signal);
+  border-color: var(--mc-signal);
+  color: var(--mc-on-signal);
+  font-weight: 700;
+}
+
+/* ── 21.3 亮色补丁（行内渐变/硬编码色；token 已覆盖的部分不重复）────────── */
+html[data-theme="light"] .mc-topnav {
+  background: linear-gradient(180deg, #fffdf7 0%, #f6f3ea 100%);
+  box-shadow: inset 0 1px 0 rgba(23, 25, 30, .04);
+}
+html[data-theme="light"] .mc-kline-panel {
+  background-image:
+    linear-gradient(180deg, rgba(23, 25, 30, .025) 0, transparent 40%),
+    radial-gradient(90% 60% at 100% 0, rgba(111, 103, 0, .035), transparent 70%);
+}
+html[data-theme="light"] .mc-topnav__group.on .mc-topnav__badge {
+  border-color: var(--mc-on-signal);
 }

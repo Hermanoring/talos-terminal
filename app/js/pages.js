@@ -196,8 +196,49 @@
   var BOOK_LEVELS = 30;        /* 市场页每边档数（30×2=60 档） */
   var BOOK_LEVELS_TRADE = 10;  /* 交易台紧凑盘口：每边 10 档 */
   var CHART_LIMIT = 120;
+  var CHART_WINDOW = 60;       /* v0.3：自适应/全幅 切换时窗口固定 60 根，全幅按全部 bars 取范围 */
   var marketChart = null;
   var tradeChart = null;
+  var flashTimer = null;
+  var rowTimer = null;
+
+  function prefersReduced() {
+    try { return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    catch (e) { return false; }
+  }
+
+  function scaleNow() { return sk().mkScale === 'wide' ? 'wide' : 'auto'; }
+
+  /* 玩家开/平仓 markers（按当 bar 对齐：t = 订单创建 tick） */
+  function markersOf(S, sym) {
+    var out = [];
+    var orders = (S && S.orders) || [];
+    for (var i = 0; i < orders.length; i++) {
+      var o = orders[i];
+      if (!o || o.sym !== sym) continue;
+      if (!(Number(o.filled) > 0)) continue;
+      var isClose = o.reason === '平仓' || String(o.id || '').charAt(0) === 'c';
+      var px = Number(o.avgFill);
+      if (!isFinite(px) || px <= 0) continue;
+      out.push({
+        t: Number(o.createdAtTick) || 0, price: px,
+        kind: isClose ? 'close' : 'open',
+        side: o.side === 'sell' ? 'sell' : 'buy',
+        label: isClose ? '平' : '开'
+      });
+    }
+    if (out.length > 24) out = out.slice(out.length - 24);
+    return out;
+  }
+
+  function chartOpts(S, sym, tf, legendEl) {
+    var kb = barsOf(S, sym, tf, CHART_LIMIT);
+    return {
+      bars: kb.bars, tf: tf, ma: [5, 10, 20], volume: true, legend: true, amount: true,
+      scale: scaleNow(), window: CHART_WINDOW, markers: markersOf(S, sym), animate: true,
+      info: legendEl, empty: '暂无行情 · 推进一分钟生成'
+    };
+  }
 
   function escHtml(s) {
     return String(s == null ? '' : s)
@@ -366,6 +407,8 @@
     body.__mcBookArmed = true;
     var st = bookView(id);
     body.addEventListener('scroll', function () {
+      /* 页面隐藏（display:none）时浏览器会把 scrollTop 归零并派发 scroll，那不是用户滚动意图 */
+      if (!(body.clientHeight > 0) || !(body.getBoundingClientRect().height > 0)) return;
       /* 程序定位引发的 scroll（scrollTop 仍等于 auto 目标）不算用户滚动意图 */
       if (Math.abs(body.scrollTop - st.auto) <= 1) return;
       st.user = true;
@@ -508,7 +551,7 @@
       '<span class="mc-qhead__name">' + u.esc(q.name) + '</span>' +
       u.tag(u.kindName(q.kind), q.kind) + (q.halted ? ' ' + u.tag('停牌', 'bad') : ' ' + u.tag('可交易', 'ok')) +
       '</div>' +
-      '<div class="mc-qhead__price ' + upCls + '"><b>' + u.num(q.last, 2) + '</b>' +
+      '<div class="mc-qhead__price ' + upCls + '"><b data-last="1">' + u.num(q.last, 2) + '</b>' +
       '<span class="mc-qhead__chg">' + u.signed(q.change, 2) + ' / ' + signedPct(u, q.changePct, 2) + '</span></div>' +
       '</div>' +
       '<div class="mc-qhead__stats">' +
@@ -533,7 +576,7 @@
     return '<div class="mc-tq__row">' +
       '<div class="mc-tq__id"><span class="mc-code mc-qhead__sym">' + u.esc(q.sym) + '</span>' +
       '<span class="mc-qhead__name">' + u.esc(q.name) + '</span>' + u.tag(u.kindName(q.kind), q.kind) + '</div>' +
-      '<div class="mc-tq__price ' + upCls + '"><b>' + u.num(q.last, 2) + '</b>' +
+      '<div class="mc-tq__price ' + upCls + '"><b data-last="1">' + u.num(q.last, 2) + '</b>' +
       '<span>' + u.signed(q.change, 2) + ' / ' + signedPct(u, q.changePct, 2) + '</span></div>' +
       '<div class="mc-tq__stats">' +
       qstat('买一', u.num(q.bid, 2), 'mc-up-c') +
@@ -544,11 +587,23 @@
   }
 
   function chartPanelHtml(id, canvasId, legendId, sym, tf, cls, tfHtml) {
-    return '<section class="mc-card mc-panel mc-chart mc-chart--k' + (cls ? ' ' + cls : '') + '" id="' + id + '">' +
-      '<div class="mc-card__hd"><b>K 线</b> <i>' + escHtml(sym || '—') + ' · ' + escHtml(tf) + '</i>' +
-      '<span class="mc-spacer"></span>' + tfHtml + '</div>' +
+    var scale = scaleNow();
+    var scaleBtn = function (val, label) {
+      var on = scale === val;
+      return '<button class="mc-seg__btn' + (on ? ' on' : '') + '" type="button" data-act="mk-scale" data-scale="' + val +
+        '" aria-pressed="' + (on ? 'true' : 'false') + '">' + label + '</button>';
+    };
+    return '<section class="mc-kline-panel mc-card mc-panel' + (cls ? ' ' + cls : '') + '" id="' + id + '">' +
+      '<div class="mc-kline-toolbar">' +
+      '<span class="mc-kline-tag mc-kline-tag--solid">K 线</span>' +
+      '<span class="mc-kline-tag mc-kline-tag--dim">' + escHtml(sym || '—') + ' · ' + escHtml(tf) + '</span>' +
+      '<div class="mc-kline-legend" id="' + legendId + '">暂无行情 · 推进一分钟生成</div>' +
+      '<span class="mc-spacer"></span>' + (tfHtml || '') +
+      '<div class="mc-seg mc-kline-scale" role="group" aria-label="纵轴范围">' +
+      scaleBtn('auto', '自适应') + scaleBtn('wide', '全幅') +
+      '</div>' +
+      '</div>' +
       '<canvas id="' + canvasId + '" class="mc-chart__canvas" width="720" height="320" aria-label="K 线图"></canvas>' +
-      '<div class="mc-chart__legend" id="' + legendId + '">暂无行情 · 推进一分钟生成</div>' +
       '</section>';
   }
 
@@ -575,12 +630,50 @@
     var cv = doc.getElementById(canvasId);
     if (!cv || !global.MCChart || typeof global.MCChart.candles !== 'function') return null;
     var tf = tfNow();
-    var kb = barsOf(S, sym, tf, CHART_LIMIT);
     var lg = doc.getElementById(legendId);
-    return global.MCChart.candles(cv, {
-      bars: kb.bars, tf: tf, ma: [5, 10, 20], volume: true, info: lg,
-      empty: '暂无行情 · 推进一分钟生成'
-    });
+    return global.MCChart.candles(cv, chartOpts(S, sym, tf, lg));
+  }
+
+  function updateChart(inst, S, sym, tf) {
+    if (!inst || typeof inst.update !== 'function') return false;
+    try {
+      inst.update({
+        bars: barsOf(S, sym, tf, CHART_LIMIT).bars, tf: tf,
+        markers: markersOf(S, sym), scale: scaleNow(), window: CHART_WINDOW
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* v0.3 开平动画辅助：金条闪入 / 数字滚动 / 持仓行进入退出 */
+  function flashTrade() {
+    var el = doc.getElementById('mc-trade-flash');
+    if (!el) return;
+    if (prefersReduced()) { el.classList.remove('on'); return; }
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
+    if (flashTimer) global.clearTimeout(flashTimer);
+    flashTimer = global.setTimeout(function () { el.classList.remove('on'); flashTimer = null; }, 460);
+  }
+
+  function markRowEnter(sym) {
+    var k = sk();
+    k.posEnter = sym || null;
+  }
+
+  function swapHtml(el, html) {
+    if (!el) return;
+    var oldLast = el.querySelector ? el.querySelector('[data-last]') : null;
+    var oldTxt = oldLast ? oldLast.textContent : null;
+    el.innerHTML = html;
+    var newLast = el.querySelector ? el.querySelector('[data-last]') : null;
+    if (newLast && oldTxt != null && newLast.textContent !== oldTxt && !prefersReduced()) {
+      newLast.classList.add('mc-roll-num');
+      global.setTimeout(function () {
+        if (newLast && newLast.classList) newLast.classList.remove('mc-roll-num');
+      }, 280);
+    }
   }
 
   function destroyChart(inst) {
@@ -607,7 +700,7 @@
           '<td class="mc-n">' + u.btn('移除', 'data-act="watch-del" data-sym="' + wq.sym + '"', 'ghost') + '</td></tr>';
       }
 
-      var h = '<div id="mc-page-market" class="mc-market">';
+      var h = '<div id="mc-market-wrap" class="mc-market">';
       h += '<aside class="mc-market__side">';
       h += segs(KINDS, kk, 'mk-kind', 'kind');
       h += '<section class="mc-card mc-panel mc-mlist" id="mc-market-list">' +
@@ -633,7 +726,7 @@
       var root = (a && a.querySelector) ? a : (b && b.querySelector) ? b : doc;
       destroyChart(marketChart);
       marketChart = null;
-      if (root && (root.id === 'page-market' || (root.closest && root.closest('#page-market'))) && S) {
+      if (root && (root.id === 'mc-page-market' || (root.closest && root.closest('#mc-page-market'))) && S) {
         marketChart = initChart('mc-market-chart', 'mc-market-legend', S, marketSym(S));
       }
       centerBook('mc-market-book', bookBodyOf('mc-market-book'));
@@ -816,7 +909,7 @@
       var root = (a && a.querySelector) ? a : (b && b.querySelector) ? b : doc;
       destroyChart(tradeChart);
       tradeChart = null;
-      if (root && (root.id === 'page-trade' || (root.closest && root.closest('#page-trade'))) && S) {
+      if (root && (root.id === 'mc-page-trade' || (root.closest && root.closest('#mc-page-trade'))) && S) {
         tradeChart = initChart('mc-trade-chart', 'mc-trade-legend', S, tradeState().sym);
       }
       centerBook('mc-trade-book', bookBodyOf('mc-trade-book'));
@@ -835,9 +928,10 @@
         pnl += Number(pos[i].unrealized) || 0;
       }
       var rows = '';
+      var posEnter = sk().posEnter;
       for (var j = 0; j < pos.length; j++) {
         var p = pos[j];
-        rows += '<tr>' +
+        rows += '<tr data-sym="' + u.esc(p.sym) + '"' + (posEnter === p.sym ? ' class="mc-row-enter"' : '') + '>' +
           '<td class="mc-code">' + u.esc(p.sym) + '</td>' +
           '<td>' + u.tag(p.kind || 'stock', p.kind === 'crypto' ? 'warn' : null) + '</td>' +
           '<td class="mc-n">' + u.num(p.qty, 0) + '</td>' +
@@ -878,7 +972,21 @@
       return h;
     },
     patch: function () { return false; },
-    mount: function () { return false; }
+    mount: function (S, a, b) {
+      /* ui.js decorate(root) 调用形式为 (state(), root, API) */
+      var root = (a && a.querySelector) ? a : (b && b.querySelector) ? b : doc;
+      if (root && root.querySelector) {
+        var en = root.querySelector('.mc-row-enter');
+        if (en) {
+          if (prefersReduced()) en.classList.remove('mc-row-enter');
+          else global.setTimeout(function () { if (en && en.classList) en.classList.remove('mc-row-enter'); }, 220);
+          sk().posEnter = null;
+        } else {
+          sk().posEnter = null;
+        }
+      }
+      return false;
+    }
   };
 
   /* ── 05 风控 ──────────────────────────────────────────────────────── */
@@ -1108,115 +1216,556 @@
     mount: function () { return false; }
   };
 
-  /* ── 09 公司 ──────────────────────────────────────────────────────── */
+  /* ── 09 公司（总览 / 账本 / 股权董事会） ───────────────────────────── */
+
+  function coList(S) {
+    var M = MC();
+    if (M && M.company && typeof M.company.list === 'function') {
+      try { var out = M.company.list(S); if (out && out.length) return out; } catch (e) { /* fallthrough */ }
+    }
+    return (S && S.companies) || [];
+  }
+
+  function coSel(S) {
+    var list = coList(S), pick = sk().cmp, sel = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === pick) sel = list[i];
+    return sel || list[0] || null;
+  }
+
+  function coDetail(S, id) {
+    var M = MC();
+    if (M && M.company && typeof M.company.detail === 'function') {
+      try { return M.company.detail(S, id); } catch (e) { /* ignore */ }
+    }
+    return null;
+  }
+
+  function coSelect(S, sel, id) {
+    var list = coList(S);
+    var h = '<select class="mc-select" id="' + id + '" aria-label="选择公司">';
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      h += '<option value="' + escHtml(c.id) + '"' + (sel && c.id === sel.id ? ' selected' : '') + '>' +
+        escHtml(String(c.sym || '') + ' · ' + String(c.name || '')) + '</option>';
+    }
+    return h + '</select>';
+  }
+
+  function coPicker(S, sel) {
+    return '<div class="mc-row mc-row--between mc-co-pick">' +
+      '<span class="mc-dim mc-fs-11">选择公司 · 共 ' + coList(S).length + ' 家</span>' +
+      coSelect(S, sel, 'mc-company-sel') + '</div>';
+  }
 
   var company = {
     render: function (S, u) {
-      var list = S.companies || [];
-      var pick = sk().cmp;
-      var sel = null;
-      for (var i = 0; i < list.length; i++) if (list[i].id === pick) sel = list[i];
-      if (!sel) sel = list[0] || null;
+      var sel = coSel(S);
+      var h = coPicker(S, sel);
+      if (!sel) return h + u.card('公司', u.empty('暂无公司数据', ''), { no: '01' });
+      var det = coDetail(S, sel.id) || sel;
+      var chg = Number(det.changePct) || 0;
+      var price = Number(det.price) || 0;
+      var eps = Number(det.eps) || 0;
+      var pe = eps > 0 ? price / eps : null;
+      var st = det.stake || {};
+      var bd = det.board || {};
+      var seats = st.seats != null ? Number(st.seats) : Number(bd.playerSeats) || 0;
+      var totalSeats = Number(bd.seats) || 5;
+      var pct = Number(st.pct) || 0;
 
-      var rows = '';
-      for (var j = 0; j < list.length; j++) {
-        var c = list[j];
-        rows += '<tr' + (c === sel ? ' class="is-on"' : '') + '>' +
-          '<td class="mc-code">' + u.esc(c.sym) + '</td>' +
-          '<td>' + u.esc(c.name) + '</td>' +
-          '<td>' + u.esc(c.sector) + '</td>' +
-          '<td class="mc-n">' + u.num(c.price, 2) + '</td>' +
-          '<td class="mc-n">' + u.num(c.pe, 1) + '</td>' +
-          '<td class="mc-n">' + u.num(c.eps, 2) + '</td>' +
-          '<td class="mc-n">' + u.num(c.marketCap, 0) + '</td>' +
-          '<td class="mc-n">' + u.ratio((c.dividend && c.dividend.yieldPct) || 0, 2) + '</td>' +
-          '<td>' + u.tag(c.rating || '—', 'ghost') + '</td>' +
-          '<td class="mc-n">' + u.btn('查看', 'data-act="cmp-pick" data-id="' + c.id + '"', 'ghost') + '</td></tr>';
+      h += u.strip([
+        ['最新价', u.num(price, 2), String(det.sym || ''), chg >= 0 ? 'up' : 'dn'],
+        ['涨跌', signedPct(u, chg, 2), '', chg >= 0 ? 'up' : 'dn'],
+        ['总市值', u.num(det.mktCap, 0), 'CR', null],
+        ['市盈率', pe == null ? '—' : u.num(pe, 1), '', null],
+        ['持股比例', u.ratio(pct, 2), u.num(st.shares, 0) + ' 股', null],
+        ['董事会席位', String(seats), '/ ' + totalSeats, seats > 0 ? 'ok' : null]
+      ]);
+
+      var actions = u.btn('去交易', 'data-act="mk-pick" data-sym="' + escHtml(String(det.sym || '')) + '"', 'hazard') + ' ' +
+        u.btn('公司账本', 'data-act="go" data-page="company-ledger"', 'ghost') + ' ' +
+        u.btn('股权与董事会', 'data-act="go" data-page="company-equity"', 'ghost');
+
+      h += u.card(String(det.name || '') + ' · ' + String(det.sym || ''), 
+        u.log([
+          ['·', '行业', u.esc(det.sector || '—'), null],
+          ['·', '国家', u.esc(det.countryName || det.countryId || '—'), null],
+          ['·', 'CEO', u.esc(det.ceo || '—'), null],
+          ['·', '最新价', '<b data-last="1">' + u.num(price, 2) + '</b> CR ' + colored(u, chg, signedPct(u, chg, 2)), null],
+          ['·', '总市值', u.num(det.mktCap, 0) + ' CR', null]
+        ]) +
+        '<div class="mc-dim mc-fs-11">' + u.esc(det.desc || '') + '</div>' + u.rule() +
+        '<div class="mc-btn-row">' + actions + '</div>',
+        { no: '01', sub: String(det.ticker || det.sym || '') });
+
+      var fin = [
+        ['营收', u.num(det.revenue, 0) + ' CR'],
+        ['净利', u.num(det.netIncome, 0) + ' CR'],
+        ['净利率', u.ratio(Number(det.revenue) > 0 ? Number(det.netIncome) / Number(det.revenue) : 0, 2)],
+        ['EPS', u.num(det.eps, 4)],
+        ['现金', u.num(det.cash, 0) + ' CR'],
+        ['负债', u.num(det.debt, 0) + ' CR'],
+        ['净资产', u.num(det.equity, 0) + ' CR'],
+        ['总股本', u.num(det.shares, 0) + ' 股'],
+        ['派息率', u.ratio(det.payoutRatio, 1)],
+        ['税率', u.ratio(det.taxRate, 1)]
+      ];
+      var fh = '<div class="mc-fin-grid">';
+      for (var i = 0; i < fin.length; i++) {
+        var good = fin[i][0] === '净利' ? Number(det.netIncome) >= 0 : true;
+        fh += '<div class="mc-fin"><span class="mc-sm-dim">' + fin[i][0] + '</span><b class="' + (good ? '' : 'mc-dn') + '">' + fin[i][1] + '</b></div>';
       }
-
-      var h = u.card('上市公司', u.tbl(['代码', '名称', '行业', { t: '股价', n: true }, { t: 'PE', n: true },
-        { t: 'EPS', n: true }, { t: '市值', n: true }, { t: '股息率', n: true }, '评级', { t: '', n: true }],
-        rows, { emptyT: '无公司', dense: true }), { no: '01' });
-
-      if (sel) {
-        var dv = sel.dividend || {};
-        var info = [
-          ['CEO', u.esc(sel.ceo || '—')],
-          ['营收', u.num(sel.revenue, 0) + ' CR'],
-          ['净利', u.num(sel.netIncome, 0) + ' CR'],
-          ['净利率', u.ratio(sel.margin, 2)],
-          ['净资产', u.num(sel.equity, 0) + ' CR'],
-          ['总股本', u.num(sel.shares, 0) + ' 股'],
-          ['每股股息', u.num(dv.amountPerShare, 2) + ' CR'],
-          ['派息率', u.ratio(dv.payoutRatio, 1)],
-          ['除息日', dv.exDay ? u.dayStr(dv.exDay) : '—'],
-          ['派息日', dv.payDay ? u.dayStr(dv.payDay) : '—']
-        ];
-        var tags = '';
-        var sc = sel.supplyChain || [];
-        for (var t = 0; t < sc.length; t++) tags += u.tag(sc[t], 'ghost') + ' ';
-        h += u.card(sel.name + ' · ' + sel.sym,
-          u.log(info.map(function (r) { return ['·', r[0], r[1], null]; })) +
-          u.rule() + '<div class="mc-fs-11 mc-dim">' + tags + '</div>' + u.rule() +
-          u.btn('去交易', 'data-act="mk-pick" data-sym="' + sel.sym + '"', 'hazard'),
-          { no: '02', sub: sel.countryId });
-      }
+      fh += '</div>';
+      h += u.card('财务摘要（最近一季）', fh, { no: '02', sub: 'CR · 每股口径' });
       return h;
     },
     patch: function () { return false; },
     mount: function () { return false; }
   };
 
-  /* ── 10 消息 ──────────────────────────────────────────────────────── */
-
-  var NEWS_KINDS = [['all', '全部'], ['macro', '宏观'], ['company', '公司'], ['market', '行情'],
-    ['rumor', '传闻'], ['regulation', '监管'], ['supply', '供应链']];
-
-  var news = {
+  var companyLedger = {
     render: function (S, u) {
-      var kk = sk().newsKind || 'all';
-      var feed = [];
-      try {
-        feed = MC().events.feed(S, { limit: 40, kind: kk === 'all' ? null : kk }) || [];
-      } catch (e) { feed = []; }
-      var h = segs(NEWS_KINDS, kk, 'nw-kind', 'kind');
-      var unread = 0;
-      for (var u0 = 0; u0 < feed.length; u0++) if (!feed[u0].read) unread++;
-      h += u.strip([
-        ['消息条数', u.num(feed.length, 0), '条', null],
-        ['未读', u.num(unread, 0), '条', unread ? 'hazard' : null]
-      ]);
-      var body = '';
-      for (var i = 0; i < feed.length; i++) {
-        var n = feed[i];
-        var senti = Number(n.sentiment) || 0;
-        body += '<div class="mc-log__ln' + (n.read ? '' : ' mc-log__ln--hot') + '">' +
-          '<span class="mc-log__t">' + u.dayStr(n.day) + ' ' + u.pad(n.hour, 2) + ':00</span>' +
-          '<span class="mc-log__p">' + u.tag(kindLabel(n.kind), n.highImpact ? 'bad' : 'ghost') + '</span>' +
-          '<span class="mc-log__tx"><b>' + u.esc(n.title) + '</b> ' +
-          '<span class="mc-dim mc-fs-11">' + u.esc(n.body) + '</span> ' +
-          colored(u, senti, u.signed(senti, 3)) + '</span></div>';
-      }
-      h += u.card('要闻', body ? '<div class="mc-log">' + body + '</div>' : u.empty('没有消息', '推进时间产生新闻'),
-        { no: '01', act: u.btn('全部已读', 'data-act="readall"', 'ghost') });
+      var sel = coSel(S);
+      var h = coPicker(S, sel);
+      if (!sel) return h + u.card('公司账本', u.empty('暂无公司数据', ''), { no: '01' });
+      var det = coDetail(S, sel.id) || sel;
+      var qs = det.quarters || [];
+      var last = det.lastQuarter || (qs.length ? qs[qs.length - 1] : null) || {};
+      var lastDiv = (det.dividends && det.dividends.length) ? det.dividends[det.dividends.length - 1] : null;
 
-      var cal = null;
-      try { cal = MC().events.calendar(S, 30); } catch (e) { cal = null; }
-      var items = (cal && cal.items) || [];
-      var cr = '';
-      for (var c = 0; c < items.length; c++) {
-        var e2 = items[c];
-        cr += '<tr><td>' + u.dayStr(e2.day) + '</td><td>' + u.esc(kindLabel(e2.kind)) + '</td>' +
-          '<td>' + u.esc(e2.title) + '</td>' +
-          '<td class="mc-n">' + u.num(Number(e2.day) - day(S), 0) + ' 日</td></tr>';
+      h += u.strip([
+        ['营收（最近季）', u.num(last.revenue, 0), 'CR', null],
+        ['净利（最近季）', u.num(last.netIncome, 0), 'CR', Number(last.netIncome) >= 0 ? 'ok' : 'bad'],
+        ['EPS', u.num(last.eps, 4), '', null],
+        ['每股股息', lastDiv ? u.num(lastDiv.perShare, 4) : '—', lastDiv ? u.dayStr(lastDiv.day) : '', null],
+        ['期末现金', u.num(det.cash, 0), 'CR', null],
+        ['派息率', u.ratio(det.payoutRatio, 1), '', null]
+      ]);
+
+      /* 季度报表（最近 8 季，新→旧） */
+      var qr = '';
+      var start = Math.max(0, qs.length - 8);
+      for (var i = qs.length - 1; i >= start; i--) {
+        var q = qs[i];
+        qr += '<tr>' +
+          '<td>' + u.dayStr(q.dayStart) + '—' + u.dayStr(q.dayEnd) + '</td>' +
+          '<td class="mc-n">' + u.num(q.revenue, 0) + '</td>' +
+          '<td class="mc-n">' + u.num(q.opex, 0) + '</td>' +
+          '<td class="mc-n">' + u.num(q.tax, 0) + '</td>' +
+          '<td class="mc-n">' + colored(u, q.netIncome, u.num(q.netIncome, 0)) + '</td>' +
+          '<td class="mc-n">' + u.num(q.eps, 4) + '</td>' +
+          '<td class="mc-n">' + u.num(q.cash, 0) + '</td>' +
+          '<td class="mc-n">' + u.num(q.equity, 0) + '</td></tr>';
       }
-      h += u.card('事件日历', u.tbl(['日期', '类别', '事件', { t: '距今', n: true }], cr,
-        { emptyT: '未来 30 日无事件', emptyH: '财报与议息日会在这里提示', dense: true }),
-        { no: '02', sub: cal && cal.exchange ? cal.exchange.name + ' · ' + cal.exchange.open + '-' + cal.exchange.close : '' });
+      h += u.card('季度报表', u.tbl(['季区间', { t: '收入', n: true }, { t: '运营成本', n: true }, { t: '税', n: true },
+        { t: '净利', n: true }, { t: 'EPS', n: true }, { t: '现金', n: true }, { t: '净资产', n: true }], qr,
+        { emptyT: '尚无季度报表', emptyH: '推进时间完成首个季度后生成', dense: true, scroll: true }), { no: '01', sub: '最近 8 季' });
+
+      /* 最近 8 季收入 / 净利 CSS 柱状 */
+      var last8 = qs.slice(-8);
+      var maxV = 0;
+      for (var m = 0; m < last8.length; m++) {
+        maxV = Math.max(maxV, Math.abs(Number(last8[m].revenue) || 0), Math.abs(Number(last8[m].netIncome) || 0));
+      }
+      var bars = '';
+      for (var b = 0; b < last8.length; b++) {
+        var q2 = last8[b];
+        var rev = Math.abs(Number(q2.revenue) || 0);
+        var net = Math.abs(Number(q2.netIncome) || 0);
+        var rh = maxV > 0 ? Math.round(rev / maxV * 100) : 0;
+        var nh = maxV > 0 ? Math.round(net / maxV * 100) : 0;
+        bars += '<div class="mc-bars__col">' +
+          '<div class="mc-bars__pair">' +
+          '<i class="mc-bars__bar mc-bars__bar--rev" style="--mc-h:' + Math.max(rh, 2) + '%" title="收入 ' + u.num(q2.revenue, 0) + ' CR"></i>' +
+          '<i class="mc-bars__bar mc-bars__bar--net' + (Number(q2.netIncome) < 0 ? ' is-neg' : '') + '" style="--mc-h:' + Math.max(nh, 2) + '%" title="净利 ' + u.num(q2.netIncome, 0) + ' CR"></i>' +
+          '</div>' +
+          '<span class="mc-bars__lbl">' + u.dayStr(q2.dayEnd) + '</span></div>';
+      }
+      h += u.card('最近 8 季收入 / 净利', last8.length
+        ? '<div class="mc-bars"><div class="mc-bars__legend">' +
+          '<span class="mc-bars__key"><i class="mc-bars__swatch mc-bars__swatch--rev"></i>收入</span>' +
+          '<span class="mc-bars__key"><i class="mc-bars__swatch mc-bars__swatch--net"></i>净利</span>' +
+          '<span class="mc-spacer"></span><span class="mc-dim mc-fs-11">单位 CR · 最近 8 季</span></div>' +
+          '<div class="mc-bars__plot">' + bars + '</div></div>'
+        : u.empty('尚无季度数据', '完成一个季度后显示柱状图'), { no: '02' });
+
+      /* 分红 / 回购记录 */
+      var divs = (det.dividends || []).slice(-10).reverse();
+      var dr = '';
+      for (var d = 0; d < divs.length; d++) {
+        dr += '<tr><td>' + u.dayStr(divs[d].day) + '</td>' +
+          '<td class="mc-n">' + u.num(divs[d].perShare, 4) + '</td>' +
+          '<td class="mc-n">' + u.num(divs[d].total, 0) + '</td></tr>';
+      }
+      var bbs = (det.buybacks || []).slice(-10).reverse();
+      var br = '';
+      for (var k = 0; k < bbs.length; k++) {
+        br += '<tr><td>' + u.dayStr(bbs[k].day) + '</td>' +
+          '<td class="mc-n">' + u.num(bbs[k].shares, 0) + '</td>' +
+          '<td class="mc-n">' + u.num(bbs[k].price, 2) + '</td>' +
+          '<td class="mc-n">' + u.num(bbs[k].cost, 0) + '</td>' +
+          '<td>' + (bbs[k].ai ? u.tag('AI', 'ghost') : u.tag('董事会', 'warn')) + '</td></tr>';
+      }
+      h += u.card('分红记录', u.tbl(['日期', { t: '每股股息', n: true }, { t: '合计', n: true }], dr,
+        { emptyT: '尚无分红记录', dense: true }), { no: '03' });
+      h += u.card('回购记录', u.tbl(['日期', { t: '股数', n: true }, { t: '均价', n: true }, { t: '金额', n: true }, '发起'], br,
+        { emptyT: '尚无回购记录', dense: true }), { no: '04' });
       return h;
     },
     patch: function () { return false; },
     mount: function () { return false; }
+  };
+
+  function proposalLabel(p) {
+    if (!p) return '';
+    if (p.type === 'tender') return '要约收购 ' + (Number(p.targetPct) * 100).toFixed(0) + '% @ ' + (p.price != null ? p.price : '');
+    if (p.type === 'proxy') return '代理权争夺' + (p.success ? '（成功）' : '（失败）');
+    if (p.type === 'payout') return '派息提议 ' + (p.perShare != null ? p.perShare : '') + '/股';
+    if (p.type === 'buyback') return (p.by === 'player' ? '股东大会回购 ' : '董事会回购 ') + (p.qty != null ? p.qty + ' 股' : '');
+    if (p.type === 'issue') return '增发 ' + (p.qty != null ? p.qty + ' 股' : '');
+    return String(p.type || '—');
+  }
+
+  var companyEquity = {
+    render: function (S, u) {
+      var sel = coSel(S);
+      var h = coPicker(S, sel);
+      if (!sel) return h + u.card('股权与董事会', u.empty('暂无公司数据', ''), { no: '01' });
+      var B = null;
+      try { B = MC().board.overview(S, sel.id); } catch (e) { B = null; }
+      if (!B) return h + u.card('股权与董事会', u.empty('无法读取董事会数据', ''), { no: '01' });
+
+      var pct = Number(B.stakePct) || 0;
+      var seats = Number(B.playerSeats) || 0;
+      var total = Number(B.seats) || 5;
+      var own = Number(B.ownershipSeats) || 0;
+      var proxy = (B.proxyActive && Number(B.proxySeat) > 0) ? 1 : 0;
+      var thresholds = B.thresholds || [0.05, 0.15, 0.30];
+      var ctrl = Number(B.controlThreshold) || 0.5;
+      var hasSeat = seats > 0 || !!B.control;
+
+      h += u.strip([
+        ['持股比例', u.ratio(pct, 2), '', pct >= ctrl ? 'ok' : null],
+        ['董事会席位', String(seats), '/ ' + total, seats > 0 ? 'ok' : null],
+        ['控制权', B.control ? '已控股' : '未控股', ctrl ? '控股线 ' + u.ratio(ctrl, 0) : '', B.control ? 'ok' : null],
+        ['代理席位', B.proxyActive ? '生效中' : '无', B.proxyUntil ? '至 ' + u.dayStr(B.proxyUntil) : '', B.proxyActive ? 'ok' : null],
+        ['现金', u.num(S.cash, 0), 'CR', null],
+        ['最新价', u.num(B.price, 2), String(B.sym || ''), null]
+      ]);
+
+      /* 持股进度条 + 席位门槛 */
+      var thText = '';
+      for (var t = 0; t < thresholds.length; t++) {
+        thText += (t ? ' / ' : '') + u.ratio(thresholds[t], 0);
+      }
+      h += u.card('持股进度', '<div class="mc-stack">' +
+        meterLine(u, '当前持股（控股线 ' + u.ratio(ctrl, 0) + '）', u.ratio(pct, 2), Math.min(100, pct / Math.max(ctrl, 0.01) * 100), pct >= ctrl ? 'ok' : 'warn') +
+        meterLine(u, '席位门槛进度', '已获 ' + seats + ' 席', Math.min(100, seats / Math.max(total, 1) * 100), seats > 0 ? 'ok' : 'warn') +
+        '</div><div class="mc-dim mc-fs-11">席位门槛：' + thText + '；控股线：' + u.ratio(ctrl, 0) + '。</div>',
+        { no: '01', sub: u.esc(String(B.name || '')) + ' · ' + String(B.sym || '') });
+
+      /* 5 席可视化 */
+      var seatHtml = '';
+      for (var s = 0; s < total; s++) {
+        var cls = 'mc-seat mc-seat--empty';
+        var lbl = '其他';
+        if (s < own) { cls = 'mc-seat mc-seat--player'; lbl = '你'; }
+        else if (s < own + proxy) { cls = 'mc-seat mc-seat--proxy'; lbl = '代理'; }
+        seatHtml += '<div class="' + cls + '" title="第 ' + (s + 1) + ' 席 · ' + lbl + '"><b>' + (s + 1) + '</b><span>' + lbl + '</span></div>';
+      }
+      h += u.card('董事会 ' + total + ' 席', '<div class="mc-seats" role="img" aria-label="董事会席位分布">' + seatHtml + '</div>' +
+        '<div class="mc-dim mc-fs-11">你拥有 ' + own + ' 个持股席位' + (proxy ? ' + ' + proxy + ' 个代理席位' : '') + '；其余 ' + Math.max(0, total - own - proxy) + ' 席由其他股东控制。</div>' +
+        (B.lastActionDay ? '<div class="mc-dim mc-fs-11">上次公司行动：' + u.dayStr(B.lastActionDay) + '</div>' : ''),
+        { no: '02' });
+
+      /* 要约收购表单 */
+      var minPrice = (Number(B.price) || 0) * 1.05;
+      h += u.card('要约收购', '<div class="mc-form-grid">' +
+        u.field('目标比例 %', 'mc-tender-pct', '<input class="mc-input mc-input--num" id="mc-tender-pct" type="number" min="0.1" max="40" step="0.1" value="5">') +
+        u.field('要约单价 CR', 'mc-tender-price', '<input class="mc-input mc-input--num" id="mc-tender-price" type="number" min="0" step="0.01" value="' + minPrice.toFixed(2) + '">') +
+        '<div class="mc-field"><span class="mc-field__l">操作</span>' + u.btn('发起要约', 'data-act="co-tender" data-id="' + escHtml(String(B.id)) + '"', 'hazard') + '</div>' +
+        '</div>' +
+        '<div class="mc-dim mc-fs-11">单次要约上限 40% 流通盘；要约价须 ≥ 最新价 × 1.05（当前 ' + u.num(minPrice, 2) + ' CR）；现金不足或超限时直接显示原因。</div>',
+        { no: '03', sub: '目标比例与单价' });
+
+      /* 代理权争夺 */
+      var proxyCost = Math.max(2000, (Number(B.mktCap) || 0) * 0.02);
+      var proxyRate = Math.max(0.25, Math.min(0.85, 0.25 + pct * 2));
+      h += u.card('代理权争夺', '<div class="mc-stack">' +
+        u.row('基础成功率', u.ratio(proxyRate, 0) + '（受舆情影响，最高 85%）') +
+        u.row('预计费用', u.num(proxyCost, 0) + ' CR') +
+        u.row('代理席位期限', '成功后 90 天（1 个临时席位）') +
+        '</div>' + u.rule() +
+        u.btn('发起代理权争夺', 'data-act="co-proxy" data-id="' + escHtml(String(B.id)) + '"', 'ghost'),
+        { no: '04' });
+
+      /* 董事会提案：派息 / 回购 / 增发 */
+      var dis = hasSeat ? '' : ' disabled';
+      var propCls = hasSeat ? '' : ' mc-card--locked';
+      var hint = hasSeat ? '' : '<div class="mc-hazard-band mc-hazard-band--label"><span>无董事会席位 · 需持股 ≥ ' +
+        u.ratio(thresholds[0] || 0.05, 0) + ' 或赢得代理权争夺后才能提案</span></div>';
+      h += u.card('董事会提案', hint +
+        '<div class="mc-propose">' +
+        '<div class="mc-propose__col"><b>派息</b>' +
+        '<input class="mc-input mc-input--num" id="mc-prop-payout" type="number" min="0" step="0.01" placeholder="每股股息（留空用默认）"' + dis + '>' +
+        u.btn('提交派息议案', 'data-act="co-propose" data-id="' + escHtml(String(B.id)) + '" data-type="payout"' + dis, 'ghost') +
+        '</div>' +
+        '<div class="mc-propose__col"><b>回购</b>' +
+        '<input class="mc-input mc-input--num" id="mc-prop-buyback" type="number" min="1" step="1" placeholder="股数（留空按 1% 股本）"' + dis + '>' +
+        u.btn('提交回购议案', 'data-act="co-propose" data-id="' + escHtml(String(B.id)) + '" data-type="buyback"' + dis, 'ghost') +
+        '</div>' +
+        '<div class="mc-propose__col"><b>增发</b>' +
+        '<input class="mc-input mc-input--num" id="mc-prop-issue" type="number" min="1" step="1" placeholder="股数（留空按 1% 股本）"' + dis + '>' +
+        u.btn('提交增发议案', 'data-act="co-propose" data-id="' + escHtml(String(B.id)) + '" data-type="issue"' + dis, 'ghost') +
+        '</div>' +
+        '</div>' +
+        (hasSeat ? '' : '<div class="mc-dim mc-fs-11" id="mc-propose-hint">当前无董事会席位，提案按钮已禁用。</div>'),
+        { no: '05', cls: propCls });
+
+      /* 公司行动记录 */
+      var props = (B.proposals || []).slice(-10).reverse();
+      var pr = '';
+      for (var p = 0; p < props.length; p++) {
+        var rec = props[p];
+        pr += '<tr><td>' + u.dayStr(rec.day) + '</td><td>' + u.esc(proposalLabel(rec)) + '</td>' +
+          '<td class="mc-n">' + (rec.success === false ? u.tag('失败', 'bad') : (rec.ok === false ? u.tag('未通过', 'bad') : u.tag('已执行', 'ok'))) + '</td></tr>';
+      }
+      h += u.card('公司行动记录', u.tbl(['日期', '事项', { t: '结果', n: true }], pr,
+        { emptyT: '尚无公司行动记录', dense: true }), { no: '06' });
+      return h;
+    },
+    patch: function () { return false; },
+    mount: function () { return false; }
+  };
+
+  /* ── 09e 运营设施 ─────────────────────────────────────────────────── */
+
+  var operations = {
+    render: function (S, u) {
+      var M = MC();
+      var kinds = [];
+      try { kinds = M.ops.kinds() || []; } catch (e) { kinds = []; }
+      var sum = null;
+      try { sum = M.ops.summary(S); } catch (e) { sum = null; }
+      if (!sum) sum = { count: 0, incomePerDay: 0, upkeepPerDay: 0, netPerDay: 0, byKind: {} };
+      var list = [];
+      try { list = M.ops.list(S) || []; } catch (e) { list = S.facilities || []; }
+      var countries = S.countries || [];
+      var pickC = sk().opsCountry || (countries[0] && countries[0].id) || '';
+      var pickK = sk().opsKind || (kinds[0] && kinds[0].kind) || '';
+
+      var h = u.strip([
+        ['设施数', u.num(sum.count, 0), '处', null],
+        ['日收入', u.num(sum.incomePerDay, 2), 'CR', 'ok'],
+        ['日维护', u.num(sum.upkeepPerDay, 2), 'CR', null],
+        ['日净收入', u.num(sum.netPerDay, 2), 'CR', Number(sum.netPerDay) >= 0 ? 'ok' : 'bad'],
+        ['现金', u.num(S.cash, 0), 'CR', null]
+      ]);
+
+      var cOpts = '';
+      for (var c = 0; c < countries.length; c++) {
+        var ct = countries[c];
+        cOpts += '<option value="' + escHtml(ct.id) + '"' + (ct.id === pickC ? ' selected' : '') + '>' + escHtml(ct.name) + '</option>';
+      }
+      var kOpts = '';
+      for (var i = 0; i < kinds.length; i++) {
+        var kd = kinds[i];
+        kOpts += '<option value="' + escHtml(kd.kind) + '"' + (kd.kind === pickK ? ' selected' : '') + '>' +
+          escHtml(kd.name) + ' · ' + u.num(kd.baseCost, 0) + ' CR</option>';
+      }
+
+      h += u.card('新建设施',
+        '<div class="mc-ops-bar">' +
+        '<div class="mc-field"><label class="mc-field__l" for="mc-ops-kind">设施类型</label>' +
+        '<select class="mc-select" id="mc-ops-kind">' + kOpts + '</select></div>' +
+        '<div class="mc-field"><label class="mc-field__l" for="mc-ops-country">国家</label>' +
+        '<select class="mc-select" id="mc-ops-country">' + cOpts + '</select></div>' +
+        '<div class="mc-field"><span class="mc-field__l">操作</span>' + u.btn('建设', 'data-act="ops-build"', 'hazard') + '</div>' +
+        '</div>' +
+        '<div class="mc-dim mc-fs-11">每类设施上限 5 处、总计 12 处；收入随国家稳定性浮动。</div>',
+        { no: '01' });
+
+      /* 6 类设施卡片 */
+      var byKind = sum.byKind || {};
+      var fg = '<div class="mc-fac-grid">';
+      for (var k = 0; k < kinds.length; k++) {
+        var d = kinds[k];
+        var n = Number(byKind[d.kind]) || 0;
+        fg += '<div class="mc-fac' + (n >= 5 ? ' mc-fac--max' : '') + '">' +
+          '<div class="mc-fac__hd"><b>' + u.esc(d.name) + '</b>' + u.tag('已建 ' + n + ' / 5', n >= 5 ? 'warn' : 'ghost') + '</div>' +
+          u.log([
+            ['·', '建设成本', u.num(d.baseCost, 0) + ' CR', null],
+            ['·', '日产出', u.num(d.baseYield, 2) + ' CR', null],
+            ['·', '日维护', u.num(d.baseUpkeep, 2) + ' CR', null],
+            ['·', '最高等级', 'Lv.' + u.num(d.maxLevel, 0), null]
+          ]) +
+          '<div class="mc-dim mc-fs-11">' + u.esc(d.desc || '') + '</div>' +
+          '</div>';
+      }
+      fg += '</div>';
+      h += u.card('设施类型（' + kinds.length + ' 类）', kinds.length ? fg : u.empty('暂无设施类型', ''), { no: '02' });
+
+      /* 已建列表 */
+      var lr = '';
+      for (var li = 0; li < list.length; li++) {
+        var f = list[li];
+        var cname = '';
+        for (var cc = 0; cc < countries.length; cc++) if (countries[cc].id === f.countryId) cname = countries[cc].name;
+        var maxed = f.upgradeCost == null;
+        var net = (Number(f.incomePerDay) || 0) - (Number(f.upkeepPerDay) || 0);
+        lr += '<tr data-fac="' + escHtml(String(f.id)) + '">' +
+          '<td>' + u.esc(f.name) + '</td>' +
+          '<td>' + u.esc(cname || f.countryId || '—') + '</td>' +
+          '<td class="mc-n">Lv.' + u.num(f.level, 0) + '</td>' +
+          '<td class="mc-n">' + u.num(f.incomePerDay, 2) + '</td>' +
+          '<td class="mc-n">' + u.num(f.upkeepPerDay, 2) + '</td>' +
+          '<td class="mc-n">' + colored(u, net, u.num(net, 2)) + '</td>' +
+          '<td class="mc-n">' + (maxed ? u.tag('满级', 'ghost') : u.num(f.upgradeCost, 0) + ' CR') + '</td>' +
+          '<td class="mc-n">' + u.num(f.sellValue, 0) + ' CR</td>' +
+          '<td class="mc-n">' +
+        (maxed ? '' : u.btn('升级', 'data-act="ops-upgrade" data-id="' + escHtml(String(f.id)) + '"', 'ghost') + ' ') +
+          u.btn('出售', 'data-act="ops-sell" data-id="' + escHtml(String(f.id)) + '"', 'ghost') +
+          '</td></tr>';
+      }
+      h += u.card('已建设施', u.tbl(['设施', '国家', '等级', { t: '日收入', n: true }, { t: '日维护', n: true },
+        { t: '日净', n: true }, { t: '升级费', n: true }, { t: '售价', n: true }, { t: '操作', n: true }], lr,
+        { emptyT: '尚未建设任何设施', emptyH: '选择类型与国家后点击建设', dense: true, scroll: true }),
+        { no: '03', sub: '共 ' + list.length + ' 处' });
+      return h;
+    },
+    patch: function () { return false; },
+    mount: function () { return false; }
+  };
+
+  /* ── 10 新闻中心 ──────────────────────────────────────────────────── */
+
+  var NEWS_CATS = ['macro', 'company', 'rumor', 'market', 'regulatory', 'world'];
+  var NEWS_CAT_LABEL = { macro: '宏观', company: '公司', rumor: '传闻', market: '市场', regulatory: '监管', world: '世界' };
+
+  function newsState() {
+    var k = sk();
+    if (k.newsCat == null) k.newsCat = 'all';
+    if (k.newsQ == null) k.newsQ = '';
+    if (k.newsCo == null) k.newsCo = '';
+    return k;
+  }
+
+  function newsQuery() {
+    var k = newsState();
+    return {
+      cat: k.newsCat && k.newsCat !== 'all' ? k.newsCat : null,
+      companyId: k.newsCo || null,
+      q: k.newsQ || null,
+      limit: 100
+    };
+  }
+
+  function newsListHtml(S, u) {
+    var list = [];
+    try { list = MC().news.list(S, newsQuery()) || []; } catch (e) { list = []; }
+    if (!list.length) {
+      return u.empty('没有匹配的新闻', (sk().newsQ ? '换个关键词试试' : '推进时间或切换筛选生成新闻'));
+    }
+    var coNames = {};
+    var cos = coList(S);
+    for (var ci = 0; ci < cos.length; ci++) coNames[cos[ci].id] = String(cos[ci].sym || '') + ' · ' + String(cos[ci].name || '');
+    var h = '';
+    for (var i = 0; i < list.length; i++) {
+      var n = list[i];
+      var cat = n.cat || 'macro';
+      var coName = n.companyId ? (coNames[n.companyId] || n.companyId) : '';
+      h += '<article class="mc-news-card' + (n.read ? '' : ' mc-news-card--unread') + '" data-act="nw-read" data-id="' + escHtml(String(n.id)) + '" tabindex="0" role="button" aria-label="' + escHtml(n.title || '新闻') + '">' +
+        '<div class="mc-news-card__hd">' +
+        '<span class="mc-news-card__time">' + u.dayStr(n.day) + ' ' + u.pad(n.hour, 2) + ':00</span>' +
+        '<span class="mc-news-card__cat">' + u.tag(NEWS_CAT_LABEL[cat] || cat, n.highImpact ? 'bad' : 'ghost') + '</span>' +
+        (n.read ? '' : '<span class="mc-news-card__new">' + u.tag('未读', 'warn', true) + '</span>') +
+        '<span class="mc-spacer"></span>' +
+        (coName ? '<span class="mc-news-card__co">' + u.esc(coName) + '</span>' : '') +
+        '<span class="mc-news-card__src">' + u.esc(n.source || 'wire') + '</span>' +
+        '</div>' +
+        '<div class="mc-news-card__title">' + u.esc(n.title || '') + '</div>' +
+        '<div class="mc-news-card__body">' + u.esc(n.body || '') + '</div>' +
+        (n.rumor ? '<div class="mc-news-card__foot">' + u.tag('传闻 · 未经证实', 'warn') + '</div>' : '') +
+        '</article>';
+    }
+    return h;
+  }
+
+  function refreshNewsList() {
+    var S = live();
+    if (!S) return;
+    var u = (global.MCUI && global.MCUI.u) || null;
+    if (!u) return;
+    var host = doc.getElementById('mc-news-list');
+    if (host) host.innerHTML = newsListHtml(S, u);
+    try {
+      var sm = MC().news.summary(S);
+      var unEl = doc.getElementById('mc-news-unread');
+      if (unEl) unEl.textContent = u.num(sm.unread, 0);
+      var totEl = doc.getElementById('mc-news-total');
+      if (totEl) totEl.textContent = u.num(sm.total, 0);
+      var cntEl = doc.getElementById('mc-news-count');
+      if (cntEl) cntEl.textContent = u.num(doc.querySelectorAll('#mc-news-list .mc-news-card').length, 0);
+    } catch (e) { /* ignore */ }
+  }
+
+  var news = {
+    render: function (S, u) {
+      newsState();
+      var k = sk();
+      var cats = [['all', '全部']];
+      for (var i = 0; i < NEWS_CATS.length; i++) cats.push([NEWS_CATS[i], NEWS_CAT_LABEL[NEWS_CATS[i]]]);
+      var sm = null;
+      try { sm = MC().news.summary(S); } catch (e) { sm = null; }
+      if (!sm) sm = { total: 0, unread: 0, byCat: {} };
+      var count = 0;
+      try { count = MC().news.list(S, newsQuery()).length; } catch (e) { count = 0; }
+      var cos = coList(S);
+
+      var seg = '<div class="mc-seg mc-news-cats" role="group" aria-label="新闻类别">';
+      for (var j = 0; j < cats.length; j++) {
+        var on = String(cats[j][0]) === String(k.newsCat);
+        seg += '<button class="mc-seg__btn' + (on ? ' on' : '') + '" type="button" data-act="nw-cat" data-news-cat="' + cats[j][0] +
+          '" aria-pressed="' + (on ? 'true' : 'false') + '">' + cats[j][1] +
+          ' <span class="mc-dim">' + (cats[j][0] === 'all' ? u.num(sm.total, 0) : u.num((sm.byCat && sm.byCat[cats[j][0]]) || 0, 0)) + '</span></button>';
+      }
+      seg += '</div>';
+
+      var coOpts = '<option value="">全部公司</option>';
+      for (var c = 0; c < cos.length; c++) {
+        coOpts += '<option value="' + escHtml(cos[c].id) + '"' + (k.newsCo === cos[c].id ? ' selected' : '') + '>' +
+          escHtml(String(cos[c].sym || '') + ' · ' + String(cos[c].name || '')) + '</option>';
+      }
+
+      var h = u.strip([
+        ['新闻总数', u.num(sm.total, 0), '条', null],
+        ['未读', u.num(sm.unread, 0), '条', sm.unread ? 'hazard' : null],
+        ['当前筛选', '<span id="mc-news-count">' + u.num(count, 0) + '</span>', '条', null]
+      ]);
+
+      h += u.card('新闻筛选',
+        '<div class="mc-news-toolbar">' +
+        '<input class="mc-input mc-news-search" id="mc-news-q" type="search" placeholder="搜索标题 / 正文…" value="' + u.esc(k.newsQ) + '" aria-label="搜索新闻">' +
+        '<select class="mc-select" id="mc-news-company" aria-label="按公司筛选">' + coOpts + '</select>' +
+        '<span class="mc-spacer"></span>' +
+        '<span class="mc-dim mc-fs-11">未读 <b id="mc-news-unread">' + u.num(sm.unread, 0) + '</b> / 共 <span id="mc-news-total">' + u.num(sm.total, 0) + '</span> 条</span>' +
+        u.btn('全部已读', 'data-act="readall"', 'ghost') +
+        '</div>' + seg,
+        { no: '01', sub: '类别 · 公司 · 关键词' });
+
+      h += u.card('新闻流',
+        '<div class="mc-news-list" id="mc-news-list">' + newsListHtml(S, u) + '</div>',
+        { no: '02', sub: '点击卡片标记已读' });
+      return h;
+    },
+    patch: function () { return false; },
+    mount: function (root) {
+      var q = doc.getElementById('mc-news-q');
+      if (q) q.addEventListener('input', function () { sk().newsQ = q.value; refreshNewsList(); });
+      var c = doc.getElementById('mc-news-company');
+      if (c) c.addEventListener('change', function () { sk().newsCo = c.value; refreshNewsList(); });
+      return false;
+    }
   };
 
   /* ── 11 日志 ──────────────────────────────────────────────────────── */
@@ -1373,7 +1922,7 @@
     var kk = sk().mkKind || 'all';
     var tf = tfNow();
     var qe = doc.getElementById('mc-market-quote');
-    if (qe) qe.innerHTML = quoteHeadHtml(u, S, sym);
+    if (qe) swapHtml(qe, quoteHeadHtml(u, S, sym));
     var lb = doc.querySelector('#mc-market-list [data-mlist-body]');
     if (lb) {
       var lsc = lb.scrollTop;
@@ -1398,7 +1947,7 @@
       if (tb) tb.innerHTML = tapeInnerHtml(u, S, sym, 30);
     }
     if (marketChart && typeof marketChart.update === 'function') {
-      try { marketChart.update({ bars: barsOf(S, sym, tf, CHART_LIMIT).bars, tf: tf }); } catch (e) { /* ignore */ }
+      updateChart(marketChart, S, sym, tf);
     }
     return true;
   }
@@ -1411,7 +1960,7 @@
     var sym = k.sym;
     var tf = tfNow();
     var qe = doc.getElementById('mc-trade-quote');
-    if (qe) qe.innerHTML = tradeQuoteInner(u, S, sym);
+    if (qe) swapHtml(qe, tradeQuoteInner(u, S, sym));
     var be = doc.getElementById('mc-trade-book');
     if (be) {
       var bb = be.querySelector('[data-book-body]');
@@ -1425,7 +1974,7 @@
       }
     }
     if (tradeChart && typeof tradeChart.update === 'function') {
-      try { tradeChart.update({ bars: barsOf(S, sym, tf, CHART_LIMIT).bars, tf: tf }); } catch (e) { /* ignore */ }
+      updateChart(tradeChart, S, sym, tf);
     }
     try { preview(S, u); } catch (e2) { /* 输入期容错 */ }
     return true;
@@ -1443,6 +1992,7 @@
   function why(r) {
     if (!r) return '未执行';
     if (r.ok) return null;
+    if (r.why) return String(r.why);
     var u = (global.MCUI && global.MCUI.u) || null;
     return u ? u.errOf(r.code) : String(r.code || '失败');
   }
@@ -1524,6 +2074,8 @@
         var filled = Number(r.order && r.order.filled) || 0;
         var msg = (req.side === 'buy' ? '买入 ' : '卖出 ') + req.sym + ' · 成交 ' + filled + ' / ' + req.qty;
         if (lev < levRaw) msg += ' · 杠杆已按上限 ' + lev + '×';
+        flashTrade();
+        markRowEnter(req.sym);
         return { toast: msg, kind: 'ok' };
       }
 
@@ -1551,10 +2103,33 @@
 
     /* 持仓 */
     'pos-close': function (el) {
+      var sym = el.getAttribute('data-sym');
       var r = null;
-      try { r = MC().close(el.getAttribute('data-sym')); } catch (e) { r = null; }
+      try { r = MC().close(sym); } catch (e) { r = null; }
       if (!ok(r)) return { toast: '平仓失败：' + why(r), kind: 'bad' };
-      return { toast: '已平仓 ' + el.getAttribute('data-sym'), kind: 'ok' };
+      if (!prefersReduced()) {
+        var row = el.closest ? el.closest('tr') : null;
+        if (row) {
+          row.classList.add('mc-row-exit');
+          if (rowTimer) global.clearTimeout(rowTimer);
+          rowTimer = global.setTimeout(function () {
+            rowTimer = null;
+            if (global.MCUI && typeof global.MCUI.render === 'function') {
+              global.MCUI.render('positions');
+              if (typeof global.MCUI.patch === 'function') global.MCUI.patch();
+            }
+          }, 210);
+          return { toast: '已平仓 ' + sym, kind: 'ok', refresh: false };
+        }
+      }
+      return { toast: '已平仓 ' + sym, kind: 'ok' };
+    },
+
+    /* K 线纵轴范围切换（自适应 / 全幅） */
+    'mk-scale': function (el) {
+      var sc = el.getAttribute('data-scale') === 'wide' ? 'wide' : 'auto';
+      sk().mkScale = sc;
+      return { refresh: true };
     },
 
     /* 银行 */
@@ -1606,8 +2181,97 @@
 
     /* 公司 */
     'cmp-pick': function (el) {
-      sk().cmp = el.getAttribute('data-id');
+      var id = '';
+      if (el && el.value) id = el.value;
+      else if (el && el.getAttribute) id = el.getAttribute('data-id') || '';
+      if (id) sk().cmp = id;
       return { refresh: true };
+    },
+    'co-tender': function (el) {
+      var id = el.getAttribute('data-id');
+      var pctEl = doc.getElementById('mc-tender-pct');
+      var pxEl = doc.getElementById('mc-tender-price');
+      var pct = (Number(pctEl ? pctEl.value : 0) || 0) / 100;
+      var price = Number(pxEl ? pxEl.value : 0) || 0;
+      var r = null;
+      try { r = MC().board.tenderOffer(live(), id, pct, price); } catch (e) { r = null; }
+      return {
+        toast: ok(r) ? ('要约收购成功 · ' + r.qty + ' 股 @ ' + r.avgPrice) : ('要约收购失败：' + why(r)),
+        kind: ok(r) ? 'ok' : 'bad'
+      };
+    },
+    'co-proxy': function (el) {
+      var id = el.getAttribute('data-id');
+      var r = null;
+      try { r = MC().board.proxyFight(live(), id); } catch (e) { r = null; }
+      if (!ok(r)) return { toast: '代理权争夺失败：' + why(r), kind: 'bad' };
+      return { toast: r.success ? '代理权争夺成功 · 获得临时席位' : '代理权争夺失败', kind: r.success ? 'ok' : 'bad' };
+    },
+    'co-propose': function (el) {
+      var id = el.getAttribute('data-id');
+      var type = el.getAttribute('data-type') || 'payout';
+      var inpId = type === 'payout' ? 'mc-prop-payout' : (type === 'buyback' ? 'mc-prop-buyback' : 'mc-prop-issue');
+      var inp = doc.getElementById(inpId);
+      var raw = inp && String(inp.value || '').trim() !== '' ? Number(inp.value) : null;
+      if (raw != null && !isFinite(raw)) return { toast: '请输入有效数字', kind: 'bad' };
+      var opts = {};
+      if (type === 'payout') { if (raw != null) opts.perShare = raw; }
+      else if (raw != null) { opts.qty = raw; }
+      var r = null;
+      try { r = MC().board.propose(live(), id, type, opts); } catch (e) { r = null; }
+      if (!ok(r)) return { toast: '议案未通过：' + why(r), kind: 'bad' };
+      var label = type === 'payout' ? '派息' : (type === 'buyback' ? '回购' : '增发');
+      return { toast: '议案通过 · ' + label, kind: 'ok' };
+    },
+
+    /* 运营设施 */
+    'ops-build': function () {
+      var kindEl = doc.getElementById('mc-ops-kind');
+      var cEl = doc.getElementById('mc-ops-country');
+      var kind = kindEl ? kindEl.value : (sk().opsKind || '');
+      var cid = cEl ? cEl.value : (sk().opsCountry || '');
+      if (kind) sk().opsKind = kind;
+      if (cid) sk().opsCountry = cid;
+      var r = null;
+      try { r = MC().ops.build(live(), kind, cid); } catch (e) { r = null; }
+      return {
+        toast: ok(r) ? ('已建成 ' + ((r.facility && r.facility.name) || '设施')) : ('建设失败：' + why(r)),
+        kind: ok(r) ? 'ok' : 'bad'
+      };
+    },
+    'ops-upgrade': function (el) {
+      var r = null;
+      try { r = MC().ops.upgrade(live(), el.getAttribute('data-id')); } catch (e) { r = null; }
+      return {
+        toast: ok(r) ? ('已升级至 Lv.' + ((r.facility && r.facility.level) || 2)) : ('升级失败：' + why(r)),
+        kind: ok(r) ? 'ok' : 'bad'
+      };
+    },
+    'ops-sell': function (el) {
+      var r = null;
+      try { r = MC().ops.sell(live(), el.getAttribute('data-id')); } catch (e) { r = null; }
+      return {
+        toast: ok(r) ? ('已出售 · 返还 ' + r.refund + ' CR') : ('出售失败：' + why(r)),
+        kind: ok(r) ? 'ok' : 'bad'
+      };
+    },
+
+    /* 新闻中心 */
+    'nw-cat': function (el) {
+      sk().newsCat = el.getAttribute('data-news-cat') || 'all';
+      return { refresh: true };
+    },
+    'nw-read': function (el) {
+      var id = el.getAttribute('data-id');
+      var S = live();
+      if (!S || !id) return { refresh: false };
+      try {
+        if (global.MC && global.MC.news && global.MC.news.markRead) global.MC.news.markRead(S, id);
+        else if (global.MC && global.MC.events && global.MC.events.markRead) global.MC.events.markRead(S, id);
+      } catch (e) { /* ignore */ }
+      refreshNewsList();
+      if (global.MCUI && typeof global.MCUI.patch === 'function') global.MCUI.patch();
+      return { refresh: false };
     },
 
     /* 消息 / 日志 */
@@ -1633,6 +2297,9 @@
     insurance: insurance,
     supply: supply,
     company: company,
+    'company-ledger': companyLedger,
+    'company-equity': companyEquity,
+    operations: operations,
     news: news,
     journal: journal,
     rank: rank,
@@ -1640,6 +2307,7 @@
     preview: preview,
     refreshMarket: refreshMarket,
     refreshTrade: refreshTrade,
+    refreshNewsList: refreshNewsList,
     actions: actions
   };
 })(typeof window !== 'undefined' ? window : this);

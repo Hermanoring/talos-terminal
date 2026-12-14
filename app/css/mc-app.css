@@ -171,6 +171,22 @@
 .mc-qstat b.mc-up-c, .mc-qstat b.mc-dn-c { font-weight: 600; }
 
 /* ── K 线面板 ──────────────────────────────────────────────────────── */
+/* v0.3 mc-kline-panel：主题只给外观不给高度；不加固定高度时 canvas 的 height 属性
+   (720×320) 会按宽高比把面板撑到 ~490px，把盘口挤出首屏。这里沿用 v0.2 的 440/232 高度。 */
+.mc-kline-panel {
+  display: flex;
+  flex-direction: column;
+  height: 396px;
+  min-width: 0;
+}
+.mc-kline-panel.mc-chart--sm { height: 236px; }
+.mc-kline-panel > canvas {
+  flex: 1 1 0%;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  display: block;
+}
 .mc-chart.mc-chart--k {
   display: flex;
   flex-direction: column;
@@ -365,4 +381,211 @@
 }
 @media (max-width: 1000px) {
   .mc-trade__market { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * v0.3 界面：公司页 / 运营设施 / 新闻中心 / 开平动画
+ * 约束：只用 mc-theme.css 的 --mc-* 令牌（禁止大面积纯黑），亮色主题自动跟随
+ * ══════════════════════════════════════════════════════════════════════ */
+
+.mc-btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mc-co-pick { margin-bottom: var(--mc-gap, 12px); gap: 10px; flex-wrap: wrap; }
+.mc-co-pick .mc-select { min-width: 220px; max-width: 100%; }
+.mc-sm-dim { font-size: 11px; color: var(--mc-dim); }
+
+/* 公司总览 · 财务摘要网格 */
+.mc-fin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.mc-fin {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 8px 10px; border: 1px solid var(--mc-line);
+  border-radius: 4px; background: var(--mc-panel-2);
+}
+.mc-fin b { font-size: 13px; font-family: var(--mc-font-mono, Consolas, monospace); font-variant-numeric: tabular-nums; }
+
+/* 公司账本 · 季度柱状 */
+.mc-bars { display: flex; flex-direction: column; gap: 10px; }
+.mc-bars__legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.mc-bars__key { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--mc-dim); }
+.mc-bars__swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.mc-bars__swatch--rev { background: var(--mc-info); }
+.mc-bars__swatch--net { background: var(--mc-ok); }
+.mc-bars__plot {
+  display: flex; align-items: stretch; gap: 6px;
+  height: 150px; padding: 8px 6px 0;
+  border: 1px solid var(--mc-line); border-radius: 4px;
+  background: var(--mc-panel-2);
+  overflow-x: auto;
+}
+.mc-bars__col {
+  flex: 1 1 0; min-width: 42px;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px;
+}
+.mc-bars__pair { display: flex; align-items: flex-end; justify-content: center; gap: 3px; width: 100%; height: 112px; }
+.mc-bars__bar {
+  display: block; width: 12px; max-width: 40%;
+  height: var(--mc-h, 0%); min-height: 2px;
+  border-radius: 2px 2px 0 0;
+  transition: height .25s ease;
+}
+.mc-bars__bar--rev { background: var(--mc-info); opacity: .85; }
+.mc-bars__bar--net { background: var(--mc-up); }
+.mc-bars__bar--net.is-neg { background: var(--mc-dn); }
+.mc-bars__lbl { font-size: 10px; color: var(--mc-dim); white-space: nowrap; }
+
+/* 股权与董事会 · 5 席可视化 */
+.mc-seats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.mc-seat {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 62px; border: 1px solid var(--mc-line); border-radius: 4px;
+  background: var(--mc-panel-2); color: var(--mc-dim);
+}
+.mc-seat b { font-size: 16px; line-height: 1; }
+.mc-seat span { font-size: 10px; }
+.mc-seat--player { border-color: var(--mc-hazard); color: var(--mc-hazard); background: var(--mc-hazard-a07); }
+.mc-seat--proxy { border-color: var(--mc-info); color: var(--mc-info); background: var(--mc-panel-3); }
+.mc-seat--empty { opacity: .82; }
+
+/* 要约收购 / 提案表单 */
+.mc-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; margin-bottom: 8px; }
+.mc-form-grid .mc-field { margin: 0; }
+.mc-propose { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.mc-propose__col { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--mc-line); border-radius: 4px; background: var(--mc-panel-2); }
+.mc-propose__col b { font-size: 12px; }
+.mc-propose__col .mc-input[disabled] { opacity: .65; }
+.mc-card--locked { opacity: .86; }
+
+/* 运营设施 */
+.mc-ops-bar { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-bottom: 8px; }
+.mc-ops-bar .mc-field { margin: 0; }
+.mc-fac-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.mc-fac {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 12px; border: 1px solid var(--mc-line); border-radius: 4px;
+  background: var(--mc-panel-2);
+}
+.mc-fac--max { border-color: var(--mc-warn); }
+.mc-fac__hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mc-fac__hd b { font-size: 13px; }
+
+/* 新闻中心 */
+.mc-news-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.mc-news-search { flex: 1 1 200px; min-width: 160px; }
+.mc-news-toolbar .mc-select { min-width: 180px; max-width: 100%; }
+.mc-news-cats { flex-wrap: wrap; margin-bottom: 2px; }
+.mc-news-cats .mc-seg__btn { display: inline-flex; align-items: center; gap: 4px; }
+.mc-news-list { display: flex; flex-direction: column; gap: 8px; }
+.mc-news-card {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 10px 12px; cursor: pointer;
+  border: 1px solid var(--mc-line);
+  border-left: 3px solid var(--mc-line-2);
+  border-radius: 4px;
+  background: var(--mc-panel-2);
+  transition: border-color .12s ease, background .12s ease;
+}
+.mc-news-card:hover { border-color: var(--mc-line-2); background: var(--mc-panel-3); }
+.mc-news-card--unread { border-left-color: var(--mc-hazard); background: var(--mc-card); }
+.mc-news-card__hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mc-news-card__time { font-size: 11px; color: var(--mc-dim); font-family: var(--mc-font-mono, Consolas, monospace); }
+.mc-news-card__cat, .mc-news-card__new { display: inline-flex; align-items: center; }
+.mc-news-card__co { font-size: 11px; color: var(--mc-info); }
+.mc-news-card__src { font-size: 11px; color: var(--mc-dim); }
+.mc-news-card__title { font-size: 13px; font-weight: 600; color: var(--mc-bone); line-height: 1.4; }
+.mc-news-card__body { font-size: 12px; color: var(--mc-dim); line-height: 1.55; }
+.mc-news-card__foot { margin-top: 2px; }
+.mc-news-card__co, .mc-news-card__src, .mc-news-card__title, .mc-news-card__body { overflow-wrap: anywhere; }
+
+/* ── v0.3 应用骨架：单列多行（top → 一级页签 → 二级页签 → 主区）──────────────
+   mc-theme.css §3 仍是旧「rail | top / main」两列 grid（第一列 84px 给 .mc-rail），
+   新 DOM 没有 rail，若沿用旧网格，无 grid-area 的 #mc-topnav 会被自动放进第一列
+   并压到左上角。这里在补丁层把它改成单列四行，旧 .mc-rail 保留 display:none 占位。 */
+.mc-app {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--mc-top-h) auto auto minmax(0, 1fr);
+  grid-template-areas:
+    "top"
+    "topnav"
+    "subnav"
+    "main";
+}
+.mc-app > .mc-top { grid-area: top; min-width: 0; width: 100%; }
+.mc-app > .mc-topnav { grid-area: topnav; min-width: 0; width: 100%; }
+.mc-app > .mc-topnav__sub { grid-area: subnav; min-width: 0; width: 100%; }
+.mc-app > .mc-main { grid-area: main; min-width: 0; min-height: 0; }
+.mc-app > .mc-rail { display: none !important; }
+@media (max-width: 900px) {
+  .mc-app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--mc-top-h) auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "top"
+      "topnav"
+      "subnav"
+      "main";
+  }
+}
+
+/* 顶栏一级导航 / 二级页签（v0.3）：完整视觉在 mc-theme.css §21.1，这里补布局兜底与窄屏横向滚动 */
+.mc-topnav {
+  display: flex; align-items: stretch; min-width: 0;
+  overflow-x: auto; overflow-y: hidden; white-space: nowrap;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  background: var(--mc-panel);
+  border-bottom: 1px solid var(--mc-line);
+}
+.mc-topnav::-webkit-scrollbar { width: 0; height: 0; }
+.mc-topnav__group { flex: 0 0 auto; }
+.mc-topnav__sub {
+  display: flex; align-items: stretch; min-width: 0;
+  overflow-x: auto; overflow-y: hidden; white-space: nowrap;
+  scrollbar-width: none;
+  background: var(--mc-panel);
+  border-bottom: 1px solid var(--mc-line);
+}
+.mc-topnav__sub::-webkit-scrollbar { width: 0; height: 0; }
+.mc-topnav__sub[hidden], .mc-topnav__sub:empty { display: none; }
+.mc-topnav__sub-btn { flex: 0 0 auto; }
+
+/* 顶栏风险高亮 */
+.mc-topnav__group--alert { color: var(--mc-red) !important; }
+
+/* 开平仓动画 */
+.mc-trade-flash {
+  position: fixed; left: 0; right: 0; top: 0; height: 3px; z-index: 9000;
+  pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--mc-hazard), transparent);
+}
+.mc-trade-flash.on { animation: mcFlash 220ms ease-out 1; }
+@keyframes mcFlash {
+  0% { opacity: 0; transform: translateY(-3px); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(0); }
+}
+
+.mc-row-enter { animation: mcRowEnter 170ms ease-out 1; }
+@keyframes mcRowEnter {
+  from { opacity: 0; transform: translateY(-4px); background-color: var(--mc-hazard-a12); }
+  to { opacity: 1; transform: translateY(0); background-color: transparent; }
+}
+.mc-row-exit { animation: mcRowExit 180ms ease-in forwards; }
+@keyframes mcRowExit {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(14px); }
+}
+.mc-roll-num { animation: mcRollNum 220ms ease-out 1; }
+@keyframes mcRollNum {
+  from { opacity: .35; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 1000px) {
+  .mc-form-grid, .mc-propose { grid-template-columns: minmax(0, 1fr); }
+  .mc-ops-bar { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-trade-flash.on { animation: none; display: none; }
+  .mc-row-enter, .mc-row-exit, .mc-roll-num { animation: none; }
+  .mc-row-exit { display: none; }
+  .mc-bars__bar { transition: none; }
 }

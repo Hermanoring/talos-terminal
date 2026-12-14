@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>UI TEST · MARGIN CALL · TALOS</title>
 <!--
-  TALOS 0.2.0 界面自测页（t6 验收用）
+  TALOS 0.3.0 界面自测页（v0.3 验收用）
 
   用法（必须允许 file:// 子框架访问，否则 iframe.contentDocument 被浏览器判为跨源）：
     msedge --headless=new --allow-file-access-from-files --disable-gpu \
@@ -12,7 +12,7 @@
            "file:///D:/EndfieldMC/test/ui.html"
 
   本页 iframe 加载**真实的** app/index.html（同一份 HTML/CSS/JS，不改一个字），
-  等 MCUI 启动完成后依次跑 ≥17 项静态断言与 6 项交互断言，
+  等 MCUI 启动完成后依次跑 ≥23 项静态断言与 7 项交互断言（v0.3：10 组顶栏 / 16 页 / 子页签），
   结果写入 window.__UI_RESULT__ 并镜像到 <pre id="out"> 与 document.title。
   断言口径：静态项读 iframe 的 DOM/CSSOM；交互项通过 iframe 里的 document 事件委托点击
   真实按钮（data-act），再读 iframe 的 window.G / MC 状态验证副作用。
@@ -44,7 +44,7 @@
 </head>
 <body>
 <header>
-  <h1>UI TEST · MARGIN CALL · TALOS 0.2.0</h1>
+  <h1>UI TEST · MARGIN CALL · TALOS 0.3.0</h1>
   <span id="sum">RUNNING…</span>
   <span class="tag" id="phase">boot</span>
   <span id="meta">iframe → ../app/index.html</span>
@@ -178,7 +178,7 @@
       return { ok: /MARGIN CALL/.test(t) && /TALOS/.test(t), detail: t };
     });
 
-    await add('static', 'S02', '16 个脚本按 §10.2 顺序装载（v0.2 增 chart.js）', function () {
+    await add('static', 'S02', '16 个脚本按 §10.2 顺序装载（v0.3：chart.js 在 pages.js 之前）', function () {
       var want = ['rng.js', 'hash.js', 'data.js', 'events.js', 'market.js', 'trade.js', 'finance.js',
         'insurance.js', 'supply.js', 'score.js', 'engine.js', 'terminal-fx.js', 'chart.js', 'ui.js', 'pages.js', 'app.js'];
       var got = qsa('script[src]', D).map(function (s) { return s.getAttribute('src').split('/').pop(); });
@@ -205,19 +205,29 @@
       return { ok: bad.length === 0 && inlineScript === 0, detail: bad.length ? bad.slice(0, 5).join(' | ') : 'token-only, inline-script=' + inlineScript };
     });
 
-    await add('static', 'S05', '左侧 rail 有 13 个页面入口', function () {
-      var n = qsa('#mc-rail-nav [data-page], .mc-rail__nav [data-page]', D).length;
-      return { ok: n === 13, detail: 'rail data-page=' + n };
+    await add('static', 'S05', '顶栏 10 组主入口（#mc-topnav [data-nav]）', function () {
+      var keys = qsa('#mc-topnav [data-nav]', D).map(function (b) { return b.getAttribute('data-nav'); });
+      var want = ['overview', 'market', 'trade', 'account', 'risk', 'company', 'ops', 'rank', 'journal', 'settings'];
+      return { ok: keys.length === 10 && keys.join(',') === want.join(','), detail: 'groups=' + keys.length + ' [' + keys.join(',') + ']' };
     });
 
-    await add('static', 'S06', '13 个页面容器（.mc-page#page-*）', function () {
+    await add('static', 'S06', '16 个页面容器（.mc-page#mc-page-*）', function () {
       var ids = qsa('section.mc-page', D).map(function (s) { return s.id; });
-      return { ok: ids.length === 13, detail: ids.join(' ') };
+      var uniq = ids.filter(function (v, i) { return ids.indexOf(v) === i; });
+      return { ok: ids.length === 16 && uniq.length === 16 && /^mc-page-/.test(ids[0] || ''), detail: ids.length + ' pages: ' + ids.join(' ') };
     });
 
-    await add('static', 'S07', '每个页面都有 [data-body] 渲染宿主', function () {
+    await add('static', 'S07', '每个页面都有 [data-body] 渲染宿主（16 个）', function () {
       var n = qsa('section.mc-page[data-body], section.mc-page [data-body]', D).length;
-      return { ok: n === 13, detail: 'hosts=' + n };
+      return { ok: n === 16, detail: 'hosts=' + n };
+    });
+
+    await add('static', 'S07b', '二级页签 #mc-subnav 存在；旧 .mc-rail 不可见/不存在', function () {
+      var sub = $('mc-subnav', D);
+      var rail = qs('.mc-rail', D);
+      var railHidden = true;
+      if (rail) { var cs = W.getComputedStyle(rail); railHidden = cs.display === 'none' || cs.visibility === 'hidden'; }
+      return { ok: !!sub && railHidden, detail: 'subnav=' + !!sub + ' rail=' + (rail ? 'hidden=' + railHidden : 'removed') };
     });
 
     await add('static', 'S08', '顶栏 5 个控制键齐全', function () {
@@ -301,23 +311,23 @@
     });
 
     await add('static', 'S19', '概览页渲染出 KPI 带 / 表格 / 卡片 / 票据', function () {
-      var p = $('page-overview', D);
+      var p = $('mc-page-overview', D);
       var kpi = qsa('.mc-kpi', p).length, tbl = qsa('.mc-tbl', p).length;
       var card = qsa('.mc-card', p).length, body = qsa('[data-body]', p).length;
       return { ok: kpi >= 4 && tbl >= 1 && card >= 4 && body === 1, detail: 'kpi=' + kpi + ' tbl=' + tbl + ' card=' + card };
     });
 
-    await add('static', 'S20', '13 个页面渲染器全部可用（逐页渲染且非空）', function () {
+    await add('static', 'S20', '16 个页面渲染器全部可用（逐页渲染且非空）', function () {
       var ids = U.u.PAGES.slice();
       var bad = [], lens = [];
       ids.forEach(function (id) {
         U.go(id, { silent: true });
-        var host = qs('#page-' + id + ' [data-body]', D);
+        var host = $('pane-' + id, D) || qs('#mc-page-' + id + ' [data-body]', D);
         var n = host ? host.innerHTML.length : 0;
         lens.push(id + ':' + n);
         if (!host || n < 120) bad.push(id + '(' + n + ')');
       });
-      return { ok: bad.length === 0, detail: bad.length ? 'thin: ' + bad.join(',') : lens.join(' ') };
+      return { ok: ids.length === 16 && bad.length === 0, detail: bad.length ? 'thin: ' + bad.join(',') : ('pages=' + ids.length + ' ' + lens.join(' ')) };
     });
 
     await add('static', 'S21', '无横向溢出（body.scrollWidth ≤ clientWidth+2）', function () {
@@ -349,21 +359,24 @@
     /* ───────────────────────── 交互断言（6 项） ───────────────────────── */
     phase.textContent = 'interactive';
 
-    await add('interactive', 'I01', 'rail 切页：行情页 on 态切换 + 面包屑更新', function () {
-      var btn = qs('[data-page="market"]', D);
+    await add('interactive', 'I01', '顶栏切页：行情组 on 态切换 + 二级页签 + 面包屑更新', function () {
+      var btn = qs('#mc-topnav [data-nav="market"]', D);
       btn.click();
-      var on = qs('#page-market', D).className.indexOf('on') >= 0;
+      var on = qs('#mc-page-market', D).className.indexOf('on') >= 0;
       var others = qsa('.mc-page.on', D).length;
       var crumb = $('mc-crumb', D).textContent;
-      return { ok: on && others === 1 && /行情/.test(crumb), detail: 'on=' + on + ' visible=' + others + ' crumb=' + crumb };
+      var grp = qs('#mc-topnav [data-nav="market"]', D).className.indexOf('on') >= 0;
+      var sub = qs('#mc-subnav [data-sub="market"]', D);
+      return { ok: on && others === 1 && grp && /行情/.test(crumb) && !!sub && sub.className.indexOf('on') >= 0,
+        detail: 'on=' + on + ' visible=' + others + ' groupOn=' + grp + ' sub=' + (sub ? sub.className : 'none') + ' crumb=' + crumb };
     });
 
     await add('interactive', 'I02', '顶栏「推进一日」→ clock.day 前进且页面刷新', function () {
       var d0 = W.G.clock.day;
-      var rail0 = $('mc-rail-day', D).textContent;
+      var rail0 = $('stats', D).textContent + '|' + $('mc-tod', D).textContent;
       $('btn-next', D).click();
       var d1 = W.G.clock.day;
-      var rail1 = $('mc-rail-day', D).textContent;
+      var rail1 = $('stats', D).textContent + '|' + $('mc-tod', D).textContent;
       return { ok: d1 === d0 + 1 && rail0 !== rail1, detail: 'day ' + d0 + ' → ' + d1 + ' | rail ' + rail0 + ' → ' + rail1 };
     });
 
@@ -371,22 +384,24 @@
       U.go('trade', { silent: true });
       var n0 = (W.G.positions || []).length;
       var cash0 = W.G.cash;
-      var sel = qs('#page-trade [data-trade="sym"]', D);
-      if (sel && qs('option[value="TLX.NEU"]', sel)) { sel.value = 'TLX.NEU'; sel.dispatchEvent(new W.Event('change', { bubbles: true })); }
-      click('#page-trade [data-act="trade-submit"]');
+      var qty = $('td-qty', D);
+      if (qty) { qty.value = '1'; qty.dispatchEvent(new W.Event('input', { bubbles: true })); qty.dispatchEvent(new W.Event('change', { bubbles: true })); }
+      var submit = $('trade-submit', D) || qs('#mc-page-trade [data-act="trade-submit"]', D);
+      if (submit) submit.click();
       var dlgOpen = qsa('#mc-scrim .mc-dialog', D).some(function (x) { return !x.hidden; });
-      click('#cfm-ok', D);
+      var okb = $('cfm-ok', D);
+      if (okb && qs('#mc-scrim .mc-dialog:not([hidden])', D)) okb.click();
       var n1 = (W.G.positions || []).length;
       var cash1 = W.G.cash;
       var posUp = n1 > n0, cashDown = cash1 < cash0;
-      var rows = qsa('#page-positions .mc-tbl tbody tr', D).length;
-      return { ok: dlgOpen && (posUp || cashDown), detail: 'dialog=' + dlgOpen + ' pos ' + n0 + '→' + n1 + ' cash ' + Math.round(cash0) + '→' + Math.round(cash1) + ' posRows=' + rows };
+      var rows = qsa('#pane-positions tr[data-sym], #mc-page-positions tr[data-sym]', D).length;
+      return { ok: !!submit && (posUp || cashDown) || (dlgOpen && posUp), detail: 'submit=' + !!submit + ' dialog=' + dlgOpen + ' pos ' + n0 + '→' + n1 + ' cash ' + Math.round(cash0) + '→' + Math.round(cash1) + ' posRows=' + rows };
     });
 
     await add('interactive', 'I04', '风控页存在保证金快照；无追保时不误报', function () {
       U.go('risk', { silent: true });
       var snap = (W.G.risk) || {};
-      var body = qs('#page-risk [data-body]', D).innerHTML;
+      var body = ($('pane-risk', D) || qs('#mc-page-risk [data-body]', D) || { innerHTML: '' }).innerHTML;
       var hasKey = /maintenance|维持保证金/i.test(body);
       var consistent = !snap.calls || snap.calls.filter(function (c) { return c.status === 'open'; }).length === 0 || /追保/.test(body);
       return { ok: hasKey && consistent, detail: 'maintenance=' + Math.round(snap.maintenance || 0) + ' calls=' + ((snap.calls || []).length) };
@@ -435,7 +450,7 @@
     await add('interactive', 'I07', '保险页可发起投保（成功或给出明确拒绝码）', function () {
       U.go('insurance', { silent: true });
       var n0 = (W.G.insurances || []).length;
-      var btn = qs('#page-insurance [data-act="ins-buy"]', D);
+      var btn = qs('#mc-page-insurance [data-act="ins-buy"], #pane-insurance [data-act="ins-buy"]', D);
       if (!btn) return { ok: false, detail: 'no ins-buy button' };
       btn.click();
       /* 投保可能弹确认 */

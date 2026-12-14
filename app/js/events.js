@@ -18,6 +18,26 @@
   var NEWS_CAP = 200;
   var JOURNAL_CAP = 500;
 
+  /* ---------- v0.3.0 新闻中心分类 ---------- */
+  var NEWS_CATS = ['macro', 'company', 'rumor', 'market', 'regulatory', 'world'];
+  var CAT_BY_KIND = {
+    macro: 'macro', company: 'company', rumor: 'rumor',
+    market: 'market', regulation: 'regulatory', supply: 'world'
+  };
+  function catByKind(kind) { return CAT_BY_KIND[kind] || 'macro'; }
+
+  function companyIdOfSym(S, sym) {
+    if (!sym) return null;
+    var list = (S && S.companies) || [];
+    for (var i = 0; i < list.length; i++) {
+      var co = list[i];
+      if (co.sym === sym || co.ticker === sym || co.instrumentId === sym) return co.id;
+    }
+    var inst = (MC.market && MC.market.find) ? MC.market.find(S, sym) : null;
+    if (inst && inst.companyId) return inst.companyId;
+    return null;
+  }
+
   /* ---------- journal：唯一写入口 ---------- */
   NS.push = function (S, entry) {
     if (!S) return null;
@@ -216,12 +236,26 @@
     if (st !== 'company') tagSentiment(S, '*', sigma * 0.5, t.magnitude == null ? 1 : t.magnitude);
 
     var magnitude = round4(clamp(Math.abs(t.weight == null ? 0.1 : t.weight) * (t.magnitude == null ? 1 : t.magnitude) * 2, 0, 2));
+    /* v0.3.0：新闻中心字段 cat / tone / companyId */
+    var cat = t.newsCat || catByKind(t.kind);
+    var tone = (t.tone != null) ? clamp(Number(t.tone) || 0, -1, 1)
+      : round4(clamp(dirSign * Math.abs(t.weight == null ? 0.1 : t.weight) * (t.magnitude == null ? 1 : t.magnitude), -1, 1));
+    var compId = (t.scope && t.scope.companyId) ? t.scope.companyId : null;
+    if (!compId) {
+      for (var ci = 0; ci < syms.length; ci++) {
+        var cid0 = companyIdOfSym(S, syms[ci]);
+        if (cid0) { compId = cid0; break; }
+      }
+    }
     var news = {
       id: 'n' + (++S.seq.news),
       day: S.clock ? S.clock.day : 0,
       hour: S.clock ? S.clock.hour : 0,
       kind: t.kind || 'macro',
-      scope: { type: st || 'market', syms: syms, countryId: c ? c.id : (o.countryId || null), companyId: null },
+      cat: cat,
+      tone: tone,
+      companyId: compId,
+      scope: { type: st || 'market', syms: syms, countryId: c ? c.id : (o.countryId || null), companyId: compId },
       source: t.source || 'wire',
       title: fmt(t.title, vars),
       body: fmt(t.body, vars),
@@ -333,6 +367,7 @@
     });
     if (n) {
       n.kind = 'rumor';
+      n.cat = 'rumor';
       n.source = 'dark';
       n.title = '传' + n.title.replace(/^传/, '').replace(/^([^ ]{2,4})/, '$1') + (truth ? '' : '（存疑）');
     }
@@ -478,7 +513,10 @@
     for (var i = 0; i < a.length && out.length < n; i++) {
       if (kind && a[i].kind !== kind) continue;
       out.push({
-        id: a[i].id, day: a[i].day, hour: a[i].hour, kind: a[i].kind, source: a[i].source,
+        id: a[i].id, day: a[i].day, hour: a[i].hour, kind: a[i].kind,
+        cat: a[i].cat || catByKind(a[i].kind), tone: (typeof a[i].tone === 'number') ? a[i].tone : (a[i].sentiment || 0),
+        companyId: a[i].companyId != null ? a[i].companyId : ((a[i].scope && a[i].scope.companyId) || null),
+        source: a[i].source,
         title: a[i].title, body: a[i].body, sentiment: a[i].sentiment, magnitude: a[i].magnitude,
         highImpact: a[i].highImpact, syms: a[i].scope.syms || [], read: a[i].read, rumor: a[i].rumor
       });
@@ -490,6 +528,129 @@
     return (S.stats && S.stats.trend) ? S.stats.trend.slice(-30) : [];
   };
 
+  /* ============================================================
+   * v0.3.0 · 新闻中心 API（MC.news）
+   * ============================================================ */
+  var NEWS = {};
+  NEWS.categories = NEWS_CATS.slice();
+  NEWS.catByKind = catByKind;
+
+  NEWS.view = function (n) {
+    if (!n) return null;
+    return {
+      id: n.id, day: n.day, hour: n.hour, kind: n.kind,
+      cat: n.cat || catByKind(n.kind),
+      source: n.source || 'wire',
+      title: n.title || '', body: n.body || '',
+      tone: (typeof n.tone === 'number') ? n.tone : (Number(n.sentiment) || 0),
+      companyId: n.companyId != null ? n.companyId : ((n.scope && n.scope.companyId) || null),
+      sentiment: n.sentiment, magnitude: n.magnitude,
+      highImpact: !!n.highImpact,
+      syms: (n.scope && n.scope.syms) ? n.scope.syms.slice() : [],
+      read: !!n.read, rumor: n.rumor || null, tplId: n.tplId || null,
+      scope: n.scope ? { type: n.scope.type, syms: (n.scope.syms || []).slice(), countryId: n.scope.countryId || null, companyId: n.scope.companyId || null } : null
+    };
+  };
+
+  /* 旧档迁移：补齐缺失的 cat/tone/companyId/read（幂等） */
+  NEWS.normalize = function (S) {
+    if (!S) return [];
+    if (!Array.isArray(S.news)) S.news = [];
+    if (!Array.isArray(S.journal)) S.journal = [];
+    for (var i = 0; i < S.news.length; i++) {
+      var n = S.news[i];
+      if (!n || typeof n !== 'object') continue;
+      if (typeof n.read !== 'boolean') n.read = !!n.read;
+      if (!n.cat) n.cat = catByKind(n.kind);
+      if (typeof n.tone !== 'number' || !isFinite(n.tone)) n.tone = clamp(Number(n.sentiment) || 0, -1, 1);
+      if (!Object.prototype.hasOwnProperty.call(n, 'companyId')) {
+        var cid = (n.scope && n.scope.companyId) || null;
+        if (!cid) {
+          var sc = (n.scope && n.scope.syms) || [];
+          for (var j = 0; j < sc.length; j++) {
+            var cid1 = companyIdOfSym(S, sc[j]);
+            if (cid1) { cid = cid1; break; }
+          }
+        }
+        n.companyId = cid;
+      }
+      if (n.scope && typeof n.scope === 'object' && n.scope.companyId == null && n.companyId) n.scope.companyId = n.companyId;
+    }
+    return S.news;
+  };
+
+  NEWS.list = function (S, opts) {
+    var o = opts || {};
+    if (!S) return [];
+    NEWS.normalize(S);
+    var arr = S.news || [];
+    var cat = o.cat || null;
+    var cid = o.companyId || null;
+    var q = (o.q != null) ? String(o.q).trim().toLowerCase() : '';
+    var unreadOnly = !!o.unreadOnly;
+    var limit = arr.length;
+    if (o.limit != null && isFinite(Number(o.limit))) {
+      limit = Math.floor(Number(o.limit));
+      if (limit < 0) limit = 0;
+    }
+    var out = [];
+    for (var i = arr.length - 1; i >= 0 && out.length < limit; i--) {
+      var n = arr[i];
+      if (!n) continue;
+      if (cat && n.cat !== cat) continue;
+      if (cid && n.companyId !== cid) {
+        var sc = (n.scope && n.scope.syms) || [];
+        if (sc.indexOf(cid) < 0) continue;
+      }
+      if (unreadOnly && n.read) continue;
+      if (q) {
+        var hay = (String(n.title || '') + '\n' + String(n.body || '')).toLowerCase();
+        if (hay.indexOf(q) < 0) continue;
+      }
+      out.push(NEWS.view(n));
+    }
+    return out;
+  };
+
+  NEWS.unread = function (S) { return NS.unread(S); };
+
+  NEWS.markRead = function (S, id) {
+    if (!S) return 0;
+    if (id == null) return NEWS.markAllRead(S);
+    var n = 0;
+    for (var i = 0; i < (S.news || []).length; i++) {
+      var it = S.news[i];
+      if (it.id === id && !it.read) { it.read = true; n++; }
+    }
+    return n;
+  };
+
+  NEWS.markAllRead = function (S) {
+    if (!S) return 0;
+    var n = 0;
+    for (var i = 0; i < (S.news || []).length; i++) {
+      var it = S.news[i];
+      if (!it.read) { it.read = true; n++; }
+    }
+    return n;
+  };
+
+  NEWS.summary = function (S) {
+    var out = { total: 0, unread: 0, byCat: {} };
+    for (var c = 0; c < NEWS_CATS.length; c++) out.byCat[NEWS_CATS[c]] = 0;
+    if (!S || !Array.isArray(S.news)) return out;
+    for (var i = 0; i < S.news.length; i++) {
+      var n = S.news[i];
+      if (!n) continue;
+      out.total++;
+      if (!n.read) out.unread++;
+      var cat = n.cat || catByKind(n.kind);
+      out.byCat[cat] = (out.byCat[cat] || 0) + 1;
+    }
+    return out;
+  };
+
+  root.MC.news = NEWS;
   root.MC.events = NS;
   if (typeof module !== 'undefined' && module.exports) module.exports = NS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,6 +1,6 @@
 ﻿# ============================================================================
 #  MARGIN CALL · TALOS —— 一键打包（Windows 桌面 + Android APK）
-#  版本：0.2.0（展示版本；存档命名空间仍为 0.1.0-exp，不改存档键前缀）
+#  版本：0.3.0（展示版本；存档命名空间仍为 0.1.0-exp，不改存档键前缀）
 #
 #  用法：
 #    powershell -NoProfile -ExecutionPolicy Bypass -File D:\EndfieldMC\build\build.ps1
@@ -12,7 +12,7 @@
 #    1) 同步  D:\EndfieldMC\app  →  desktop\app\          （桌面 asar 载荷）
 #                              →  android\...\assets\www\ （APK 载荷）
 #       +  docs\*.md            →  上面两处的 docs\       （产品内可查阅）
-#    2) Android：gradle assembleRelease → release\BAKER-TALOS-0.2.0.apk
+#    2) Android：gradle assembleRelease → release\BAKER-TALOS-0.3.0.apk
 #    3) 桌面   ：electron-builder nsis+portable → release\TalosTerminal-*.exe
 #    4) 校验   ：aapt2 dump badging / asar 内容 / 冒烟起窗 / SHA256
 #
@@ -30,7 +30,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference    = 'SilentlyContinue'
 
 # ---------------------------------------------------------------- 路径常量 --
-$VER      = '0.2.0'
+$VER      = '0.3.0'
 $Root     = 'D:\EndfieldMC'
 $AppSrc   = Join-Path $Root 'app'
 $DocsSrc  = Join-Path $Root 'docs'
@@ -132,10 +132,10 @@ Info "app  ->  android\assets\www"
 $c = Robo $AppSrc $AndWww $excludeFiles
 Info ("       robocopy={0}" -f $c)
 
-# docs 随应用一起分发（桌面 app\docs、APK assets/www/docs）：0.1.0/0.2.0 的口径、学习笔记与验收报告
+# docs 随应用一起分发（桌面 app\docs、APK assets/www/docs）：0.1.0/0.2.0/0.3.0 的口径、学习笔记与验收报告
 $docFiles = @(Get-ChildItem $DocsSrc -Filter '*.md' -File | Select-Object -ExpandProperty FullName)
 Info ("docs ->  两处 docs\（{0} 个 md）" -f $docFiles.Count)
-if ($docFiles.Count -lt 11) { Die "docs 里的 md 少于 11 个（当前 $($docFiles.Count)）：$DocsSrc" }
+if ($docFiles.Count -lt 13) { Die "docs 里的 md 少于 13 个（当前 $($docFiles.Count)）：$DocsSrc" }
 foreach ($pair in @(@($DeskApp), @($AndWww))) {
   $docDst = Join-Path $pair[0] 'docs'
   if (-not (Test-Path $docDst)) { $null = New-Item -ItemType Directory -Path $docDst -Force }
@@ -144,12 +144,23 @@ foreach ($pair in @(@($DeskApp), @($AndWww))) {
   foreach ($f in $docFiles) { Copy-Item -LiteralPath $f -Destination $docDst -Force }
 }
 
-# 载荷自检：三处关键文件必须在（0.2.0 新增 js\chart.js）
+# 载荷自检：关键文件必须在（v0.3.0：docs 加 v0.3-guide.md；index.html 引用的 16 个脚本、10 组 topnav、16 个页面按实核）
 foreach ($payload in @($DeskApp, $AndWww)) {
-  foreach ($need in @('index.html', 'js\app.js', 'js\engine.js', 'js\chart.js', 'css\mc-theme.css', 'assets\splash.svg', 'docs\qa-report.md', 'docs\v0.2-audit.md', 'docs\v0.2-plan.md', 'docs\v0.2-guide.md', 'docs\v0.2-team.md', 'docs\pack-notes.md')) {
+  foreach ($need in @('index.html', 'js\app.js', 'js\engine.js', 'js\chart.js', 'css\mc-theme.css', 'assets\splash.svg', 'docs\qa-report.md', 'docs\v0.2-audit.md', 'docs\v0.2-plan.md', 'docs\v0.2-guide.md', 'docs\v0.2-team.md', 'docs\v0.3-guide.md', 'docs\pack-notes.md')) {
     $p = Join-Path $payload $need
     if (-not (Test-Path $p)) { Die "载荷缺文件：$p" }
   }
+  $idxHtml = [IO.File]::ReadAllText((Join-Path $payload 'index.html'), [Text.Encoding]::UTF8)
+  $srcs = @([regex]::Matches($idxHtml, '<script[^>]+src="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+  if ($srcs.Count -ne 16) { Die "index.html 的脚本不是 16 个（当前 $($srcs.Count)）：$payload" }
+  foreach ($s in $srcs) {
+    $sp = Join-Path $payload ($s -replace '/', '\')
+    if (-not (Test-Path $sp)) { Die "index.html 引用的脚本缺失：$s（$payload）" }
+  }
+  $navN = ([regex]::Matches($idxHtml, 'data-nav="')).Count
+  if ($navN -ne 10) { Die "index.html 的 topnav 不是 10 组（当前 $navN）：$payload" }
+  $pageN = ([regex]::Matches($idxHtml, 'id="mc-page-[a-z0-9-]+"')).Count
+  if ($pageN -ne 16) { Die "index.html 的页面容器不是 16 个（当前 $pageN）：$payload" }
   $n = (Get-ChildItem $payload -Recurse -File | Measure-Object Length -Sum)
   Ok ("{0}：{1} 文件 / {2:N1} MB" -f $payload.Replace($Root + '\', ''), $n.Count, ($n.Sum / 1MB))
 }
@@ -261,11 +272,11 @@ if (-not $SkipVerify -and -not $SkipApk) {
     $lbl  = ($badging -split "`n" | Where-Object { $_ -match '^application-label:' } | Select-Object -First 1)
     Info "badging  $line"
     Info "label    $lbl"
-    if ($line -notmatch 'versionCode=''2001''')          { Die "versionCode 不是 2001：$line" }
-    if ($line -notmatch 'versionName=''0\.2\.0''')       { Die "versionName 不是 0.2.0：$line" }
+    if ($line -notmatch 'versionCode=''3001''')          { Die "versionCode 不是 3001：$line" }
+    if ($line -notmatch 'versionName=''0\.3\.0''')       { Die "versionName 不是 0.3.0：$line" }
     if ($line -notmatch 'com\.meridian\.talos')          { Die "applicationId 不是 com.meridian.talos：$line" }
     if ($lbl  -notmatch 'MARGIN CALL')                   { Die "label 里没有 MARGIN CALL：$lbl" }
-    Ok 'versionCode 2001 / versionName 0.2.0 / com.meridian.talos / MARGIN CALL · TALOS'
+    Ok 'versionCode 3001 / versionName 0.3.0 / com.meridian.talos / MARGIN CALL · TALOS'
   } else { Warn "缺 aapt2，跳过 badging：$aapt2" }
 }
 

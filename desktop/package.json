@@ -1,7 +1,7 @@
 {
   "name": "talos-margin-call",
   "productName": "TalosMarginCall",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "MARGIN CALL · TALOS — 塔罗斯轨道交易所 · 保证金交易实验终端",
   "main": "main.js",
   "author": "Meridian / TALOS",
@@ -18,7 +18,7 @@
   "build": {
     "appId": "com.meridian.talos",
     "productName": "TalosMarginCall",
-    "copyright": "MARGIN CALL · TALOS 0.2.0",
+    "copyright": "MARGIN CALL · TALOS 0.3.0",
     "directories": {
       "output": "dist",
       "buildResources": "build"

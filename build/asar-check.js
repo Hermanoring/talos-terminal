@@ -5,13 +5,15 @@
  *    node build\asar-check.js <app.asar> [--json out.json]
  *
  *  检查项（任一失败 exit 1）：
- *    1. app\index.html 存在
- *    2. index.html 含 "MARGIN CALL" 与 rail 的 13 个页面按钮；16 个脚本（v0.2.0 新增 chart.js）
+ *    1. app\index.html 存在；app\main.js / app\preload.js 存在
+ *    2. index.html 含 "MARGIN CALL" / "TALOS" / mc-topnav；10 组 data-nav；16 个 #mc-page-* 页面；展示版本 0.3.0；
+ *       16 个脚本（含 chart.js）且 index.html 引用的脚本都在 asar
  *    3. js\app.js / js\engine.js / js\chart.js / css\mc-theme.css / assets\splash.svg 存在
- *    4. app\docs\*.md 数量 ≥ 11；qa-report.md 存在且字节数与源 docs\qa-report.md 一致
+ *    4. app\docs\*.md 数量 ≥ 13（含 v0.3-guide.md）；qa-report.md 存在且字节数与源 docs\qa-report.md 一致
  *    5. 应用代码/配置（js/html/css/json）里不含 Baker 的包名残渣（docs/*.md 说明文档除外）
+ *    6. app\package.json version = 0.3.0
  *
- *  v0.2.0 起 summary 额外输出 indexSha256 / qaReportBytes / docs，供 verify.ps1 做三处同一性核对。
+ *  v0.2.0 起 summary 额外输出 indexSha256 / qaReportBytes / docs，供 verify.ps1 做三处同一性核对；v0.3.0 追加 version。
  * =========================================================================== */
 'use strict';
 
@@ -84,15 +86,41 @@ const idxKey = '/app/index.html';
 check('app/index.html 存在', set.has(idxKey));
 const html = set.has(idxKey) ? read('app/index.html') : '';
 
-// 2. 品牌与 13 页 rail
+// 2. 品牌 / topnav 10 组 / 16 页 / 展示版本
 check('index.html 含 "MARGIN CALL"', !!html && html.indexOf('MARGIN CALL') >= 0);
 check('index.html 含 "TALOS"', !!html && html.indexOf('TALOS') >= 0);
-const railBtns = html ? (html.match(/mc-rail__btn/g) || []).length : 0;
-check('rail 页面按钮 13 个', railBtns === 13, 'mc-rail__btn 命中 ' + railBtns);
+check('index.html 含 mc-topnav', !!html && html.indexOf('mc-topnav') >= 0);
+const navGroups = html ? (html.match(/data-nav="/g) || []).length : 0;
+check('topnav 10 组（data-nav）', navGroups === 10, 'data-nav 命中 ' + navGroups);
+const pages = html ? (html.match(/id="mc-page-[a-z0-9-]+"/g) || []).length : 0;
+check('页面容器 16 个（#mc-page-*）', pages === 16, '#mc-page-* 命中 ' + pages);
 const scriptTags = html ? (html.match(/<script[^>]+src=/g) || []).length : 0;
 check('脚本 16 个', scriptTags === 16, 'script src 命中 ' + scriptTags);
+const verM = html ? html.match(/id="mc-ver"[^>]*>([^<]+)</) : null;
+const verText = verM ? verM[1].trim() : '';
+check('index.html 展示版本 0.3.0', verText === '0.3.0', 'mc-ver=' + (verText || '缺失'));
 
-// 3. 关键资源（v0.2.0：新增 K 线模块 app/js/chart.js）
+// 2b. index.html 引用的 16 个脚本必须都在 asar 里
+const scriptNames = [];
+if (html) {
+  const sre = /<script[^>]+src="([^"]+)"/g;
+  let sm;
+  while ((sm = sre.exec(html)) !== null) scriptNames.push(sm[1]);
+}
+const missingScripts = scriptNames.filter((s) => !set.has('/app/' + s.replace(/\\/g, '/')));
+check('index.html 引用的脚本都在 asar', scriptNames.length === 16 && missingScripts.length === 0,
+  '共 ' + scriptNames.length + ' 个，缺失: ' + (missingScripts.join(', ') || '无'));
+
+// 2c. 壳文件与版本
+check('main.js 存在', set.has('/main.js'));
+check('preload.js 存在', set.has('/preload.js'));
+let pkgVersion = '';
+if (set.has('/package.json')) {
+  try { pkgVersion = JSON.parse(extractBuf('package.json').toString('utf8')).version || ''; } catch (e) { pkgVersion = ''; }
+}
+check('package.json version 0.3.0', pkgVersion === '0.3.0', 'version=' + (pkgVersion || '缺失'));
+
+// 3. 关键资源（v0.2.0 新增 K 线模块 app/js/chart.js；v0.3.0 保持 16 脚本）
 [
   'app/js/app.js',
   'app/js/engine.js',
@@ -107,9 +135,10 @@ check('脚本 16 个', scriptTags === 16, 'script src 命中 ' + scriptTags);
   check(f + ' 存在', set.has('/' + f));
 });
 
-// 4. docs
+// 4. docs（v0.3.0：13 个 md，新增 v0.3-guide.md）
 const docs = entries.filter((p) => /^\/app\/docs\/[^/]+\.md$/.test(p));
-check('app/docs/*.md ≥ 11', docs.length >= 11, '实际 ' + docs.length + ' 个');
+check('app/docs/*.md ≥ 13', docs.length >= 13, '实际 ' + docs.length + ' 个');
+check('app/docs/v0.3-guide.md 存在', set.has('/app/docs/v0.3-guide.md'));
 const qaKey = '/app/docs/qa-report.md';
 check('app/docs/qa-report.md 存在', set.has(qaKey));
 let qaReportBytes = 0;
@@ -144,6 +173,7 @@ const summary = {
   docs: docs.length,
   qaReportBytes: qaReportBytes,
   indexSha256: indexSha256,
+  version: pkgVersion,
   checks: checks.length,
   passed: checks.length - failed.length,
   failed: failed.length,

@@ -1,0 +1,377 @@
+﻿{
+    "version":  "0.3.0",
+    "when":  "2026-12-15 00:23:01",
+    "elapsedSec":  13,
+    "total":  61,
+    "passed":  61,
+    "failed":  0,
+    "ok":  true,
+    "items":  [
+                  {
+                      "group":  "A",
+                      "name":  "APK 存在",
+                      "ok":  true,
+                      "detail":  "2.9 MB"
+                  },
+                  {
+                      "group":  "A",
+                      "name":  "Setup 存在",
+                      "ok":  true,
+                      "detail":  "79.9 MB"
+                  },
+                  {
+                      "group":  "A",
+                      "name":  "Portable 存在",
+                      "ok":  true,
+                      "detail":  "79.7 MB"
+                  },
+                  {
+                      "group":  "A",
+                      "name":  "清单项 BAKER-TALOS-0.3.0.apk",
+                      "ok":  true,
+                      "detail":  "SHA256 + 3046897 bytes 一致"
+                  },
+                  {
+                      "group":  "A",
+                      "name":  "清单项 TalosTerminal-Setup-0.3.0.exe",
+                      "ok":  true,
+                      "detail":  "SHA256 + 83750121 bytes 一致"
+                  },
+                  {
+                      "group":  "A",
+                      "name":  "清单项 TalosTerminal-Portable-0.3.0.exe",
+                      "ok":  true,
+                      "detail":  "SHA256 + 83530283 bytes 一致"
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "zip: assets/www/index.html",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "zip: assets/www/js/app.js",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "zip: assets/www/js/engine.js",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "zip: assets/www/js/chart.js",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "zip: assets/www/css/mc-theme.css",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "zip: assets/www/assets/splash.svg",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "zip: assets/www/docs/*.md ≥ 13",
+                      "ok":  true,
+                      "detail":  "13 个"
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "zip: assets/www/docs/v0.3-guide.md 存在",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "index.html 含 MARGIN CALL",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "index.html 含 TALOS",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "index.html 含 mc-topnav",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "10 组 topnav（data-nav）",
+                      "ok":  true,
+                      "detail":  "10 组"
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "16 个 #mc-page-* 页面",
+                      "ok":  true,
+                      "detail":  "16 个"
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "16 个脚本标签",
+                      "ok":  true,
+                      "detail":  "16 个"
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "index.html 展示版本 0.3.0",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "index.html SHA256 与 app\\ 源一致",
+                      "ok":  true,
+                      "detail":  "6e2933bb103963c2839a9af7451b7ccef33fc741641f77c1fe5fb6ba5432f320"
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "zip: assets/www/docs/qa-report.md 与源同尺寸",
+                      "ok":  true,
+                      "detail":  "55319 bytes"
+                  },
+                  {
+                      "group":  "G",
+                      "name":  "APK 内无 sw.js",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "C",
+                      "name":  "package com.meridian.talos",
+                      "ok":  true,
+                      "detail":  "package: name=\u0027com.meridian.talos\u0027 versionCode=\u00273001\u0027 versionName=\u00270.3.0\u0027 platformBuildVersionName=\u002714\u0027 platformBuildVersionCode=\u002734\u0027 compileSdkVersion=\u002734\u0027 compileSdkVersionCodename=\u002714\u0027"
+                  },
+                  {
+                      "group":  "C",
+                      "name":  "versionCode 3001",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "C",
+                      "name":  "versionName 0.3.0",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "C",
+                      "name":  "label 含 MARGIN CALL · TALOS",
+                      "ok":  true,
+                      "detail":  "application-label:\u0027MARGIN CALL · TALOS\u0027"
+                  },
+                  {
+                      "group":  "C",
+                      "name":  "targetSdk 34",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "C",
+                      "name":  "minSdk 24",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "D",
+                      "name":  "零权限（无 uses-permission）",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "D",
+                      "name":  "launchable-activity 存在",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "E",
+                      "name":  "asar-check.js 全部通过",
+                      "ok":  true,
+                      "detail":  "exit 0"
+                  },
+                  {
+                      "group":  "E",
+                      "name":  "asar 条目数 \u003e 30",
+                      "ok":  true,
+                      "detail":  "61 个"
+                  },
+                  {
+                      "group":  "E",
+                      "name":  "asar 无 Baker 残留",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "E",
+                      "name":  "asar index.html SHA256 与 app\\ 源一致",
+                      "ok":  true,
+                      "detail":  "6e2933bb103963c2839a9af7451b7ccef33fc741641f77c1fe5fb6ba5432f320"
+                  },
+                  {
+                      "group":  "E",
+                      "name":  "asar 与 APK index.html SHA256 一致",
+                      "ok":  true,
+                      "detail":  "6e2933bb103963c2839a9af7451b7ccef33fc741641f77c1fe5fb6ba5432f320"
+                  },
+                  {
+                      "group":  "E",
+                      "name":  "asar docs ≥ 13 且 qa-report.md 与源同尺寸",
+                      "ok":  true,
+                      "detail":  "docs=13, qa-report=55319 bytes"
+                  },
+                  {
+                      "group":  "E",
+                      "name":  "asar package.json version 0.3.0",
+                      "ok":  true,
+                      "detail":  "0.3.0"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "冒烟自身成功（ok=true）",
+                      "ok":  true,
+                      "detail":  "exit 0"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "是真打包运行（packaged=true）",
+                      "ok":  true,
+                      "detail":  "electron 33.4.11 / chrome 130.0.6723.191"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "窗口标题常量 = MARGIN CALL · TALOS",
+                      "ok":  true,
+                      "detail":  "MARGIN CALL · TALOS"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "document.title 正确",
+                      "ok":  true,
+                      "detail":  "MARGIN CALL · TALOS — D001"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "origin 是本机 http 服务",
+                      "ok":  true,
+                      "detail":  "http://127.0.0.1:47328"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "端口落在 TALOS 专用段 47328-47331",
+                      "ok":  true,
+                      "detail":  "port=47328（Baker 占 47318-47321，存档命名空间天然隔离）"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "窗口 1280×800（允许 DPI 取整）",
+                      "ok":  true,
+                      "detail":  "1281x800"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "品牌串在 DOM 里",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "topnav 10 组",
+                      "ok":  true,
+                      "detail":  "10 组: overview,market,trade,account,risk,company,ops,rank,journal,settings"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "16 个 #mc-page-* 页面",
+                      "ok":  true,
+                      "detail":  "pageId=16, page=16"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "默认页有 .on",
+                      "ok":  true,
+                      "detail":  "on=1"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "16 个脚本已注册",
+                      "ok":  true,
+                      "detail":  "16 个"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "引擎跑起来（day ≥ 1）",
+                      "ok":  true,
+                      "detail":  "day=1"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "展示版本 0.3.0",
+                      "ok":  true,
+                      "detail":  "0.3.0"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "runtime 展示版本 0.3.0",
+                      "ok":  true,
+                      "detail":  "0.3.0"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "UI 版本号显示 0.3.0",
+                      "ok":  true,
+                      "detail":  "0.3.0"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "存档命名空间仍 0.1.0-exp",
+                      "ok":  true,
+                      "detail":  "0.1.0-exp"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "splash 已收起",
+                      "ok":  true,
+                      "detail":  "splashVisible=False"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "有 canvas 图表",
+                      "ok":  true,
+                      "detail":  "1 个"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "localStorage 可用（≥0 键）",
+                      "ok":  true,
+                      "detail":  "3 键"
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "无 JS 错误",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "F",
+                      "name":  "截图落盘",
+                      "ok":  true,
+                      "detail":  "523 KB"
+                  }
+              ]
+}

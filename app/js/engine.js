@@ -79,11 +79,11 @@
     INS_CLAIM_COOLDOWN_DAYS: 30
   };
   /* 版本口径：VERSION 是存档命名空间（保持 0.1.0-exp，避免旧存档 E_VERSION）；
-   * APP_VERSION 是应用/发布版本（v0.2.0）。二者语义分离，禁止分叉 VERSION。 */
-  CONST.APP_VERSION = '0.2.0';
+   * APP_VERSION 是应用/发布版本（v0.3.0）。二者语义分离，禁止分叉 VERSION。 */
+  CONST.APP_VERSION = '0.3.0';
   MC.CONST = CONST;
   MC.VERSION = VERSION;
-  MC.APP_VERSION = '0.2.0';
+  MC.APP_VERSION = '0.3.0';
   try { Object.freeze(CONST); } catch (e0) { /* 老引擎忽略 */ }
 
   function C() { return MC.CONST || CONST; }
@@ -164,16 +164,20 @@
       loans: [],
       insurances: [],
       risk: { call: null, calls: [], lastCheckTick: 0, breaches: 0, liquidations: 0 },
+      companyLedger: {},
+      board: {},
+      facilities: [],
       stats: {
         trades: 0, wins: 0, losses: 0, grossProfit: 0, grossLoss: 0, fills: 0, slipBpsSum: 0,
         maxDrawdown: 0, drawdown: 0, realized: 0, dividends: 0, claims: 0, health: 100,
-        carryUsed: 0, lossCarry: { st: [], lt: [] }, kinds: {}, trend: [], uninsuredShocks: 0
+        carryUsed: 0, lossCarry: { st: [], lt: [] }, kinds: {}, trend: [], uninsuredShocks: 0,
+        facilityIncome: 0
       },
       ledger: {
         feesPaid: 0, taxPaid: 0, turnover: 0, tradeCount: 0, interest: 0, borrowFee: 0,
         interestIncome: 0, dividendNet: 0, supplyCost: 0, insurance: 0, penalty: 0
       },
-      seq: { news: 0, order: 0, trade: 0, journal: 0, claim: 0, loan: 0, call: 0 },
+      seq: { news: 0, order: 0, trade: 0, journal: 0, claim: 0, loan: 0, call: 0, facility: 0 },
       meta: {
         startCash: round2(startCash), startDay: 1, createdAtTick: 0, lastStepDay: 1, playedDays: 0,
         flags: { bankruptcy: false, saveFailed: false }, autosaveDay: 0, lastEventDay: 0
@@ -222,6 +226,10 @@
       S.countries.push(c);
       S.countryHistory.push({ day: 0, countryId: c.id, key: 'policyRate', from: c.policyRate, to: c.policyRate });
     }
+
+    /* v0.3.0：公司账本 / 董事会 / 运营设施初始化 */
+    if (MC.company && MC.company.ensure) MC.company.ensure(S);
+    if (MC.ops && MC.ops.ensure) MC.ops.ensure(S);
 
     /* 自选：指数 + 前 3 支股票 */
     var stocks = S.instruments.filter(function (x) { return x.kind === 'stock'; }).slice(0, 3);
@@ -323,6 +331,10 @@
     MC.market.consumePending(S);
     /* P2 事件与新闻 */
     out.events = MC.events.tick(S, { force: (o && o.events) || null });
+    /* v0.3.0：公司账本（季末结算+派息）/ AI 回购 / 运营设施日结 */
+    out.company = (MC.company && MC.company.dailyAccrue) ? MC.company.dailyAccrue(S) : null;
+    out.aiBuybacks = (MC.company && MC.company.aiTick) ? MC.company.aiTick(S) : [];
+    out.ops = (MC.ops && MC.ops.tick) ? MC.ops.tick(S) : null;
     /* P3 结算：利息 / 借券费 / 存款息 / 供应链 / 保险 / 贷款 / 银行 */
     out.accrual = MC.finance.accrue(S);
     /* P4 追保检查 */
@@ -402,7 +414,10 @@
       accrual: de.accrual || null,
       margin: de.margin || null,
       dividends: de.dividends || null,
-      score: de.score || null
+      score: de.score || null,
+      company: de.company || null,
+      aiBuybacks: de.aiBuybacks || [],
+      ops: de.ops || null
     };
     if (de.liquidation) out.liquidation = de.liquidation;
     out.equity = round2(S.equity);
@@ -419,6 +434,9 @@
     if (!S) return S;
     if (MC.market && MC.market.ensureMarket) MC.market.ensureMarket(S);
     if (MC.trade && MC.trade.settleOpenOrders) MC.trade.settleOpenOrders(S, (S.clock && S.clock.hour) || C().START_HOUR);
+    if (MC.company && MC.company.ensure) MC.company.ensure(S);
+    if (MC.ops && MC.ops.ensure) MC.ops.ensure(S);
+    if (MC.news && MC.news.normalize) MC.news.normalize(S);
     return S;
   };
 
@@ -521,13 +539,18 @@
     if (!st.countryHistory) st.countryHistory = [];
     if (!st.stats) st.stats = { trades: 0, wins: 0, losses: 0, grossProfit: 0, grossLoss: 0, fills: 0, slipBpsSum: 0, maxDrawdown: 0, drawdown: 0, realized: 0, dividends: 0, claims: 0, health: 100, lossCarry: { st: [], lt: [] }, kinds: {}, trend: [] };
     if (!st.stats.lossCarry) st.stats.lossCarry = { st: [], lt: [] };
+    if (st.stats.facilityIncome == null) st.stats.facilityIncome = 0;
     if (!st.ledger) st.ledger = { feesPaid: 0, taxPaid: 0, turnover: 0, tradeCount: 0, interest: 0, borrowFee: 0, interestIncome: 0, dividendNet: 0, supplyCost: 0, insurance: 0, penalty: 0 };
     if (!st.seq) st.seq = { news: 0, order: 0, trade: 0, journal: 0, claim: 0, loan: 0, call: 0 };
+    if (st.seq.facility == null) st.seq.facility = 0;
     if (!st.settings) st.settings = { defaultLeverage: 1, maxLeverage: CONST.MAX_LEVERAGE, autosave: true };
     if (!st.sentiment) st.sentiment = {};
     if (!st.supply && MC.supply) MC.supply.build(st);
     if (MC.market && MC.market.ensureMarket) MC.market.ensureMarket(st);
     if (MC.trade && MC.trade.settleOpenOrders) MC.trade.settleOpenOrders(st, (st.clock && st.clock.hour) || C().START_HOUR);
+    if (MC.company && MC.company.ensure) MC.company.ensure(st);
+    if (MC.ops && MC.ops.ensure) MC.ops.ensure(st);
+    if (MC.news && MC.news.normalize) MC.news.normalize(st);
     GAME = st;
     if (MC.finance && MC.finance.marginSnapshot) MC.finance.marginSnapshot(st);
     return { ok: true, code: 'OK', day: st.clock.day, equity: round2(st.equity), seed: st.seed };
@@ -707,7 +730,16 @@
   root.MC.price = NS.price;
   root.MC.quote = function (sym) { return GAME ? MC.market.quote(GAME, sym) : null; };
   root.MC.depth = NS.depth;
-  root.MC.news = NS.news;
+  /* v0.3.0：MC.news 同时保留旧版可调用门面 MC.news(limit, kind)，并挂载新闻中心 API（list/unread/markRead/...） */
+  if (MC.news && typeof MC.news === 'object' && MC.news.list) {
+    var NEWS_NS = MC.news;
+    root.MC.news = NS.news;
+    for (var nk in NEWS_NS) {
+      if (Object.prototype.hasOwnProperty.call(NEWS_NS, nk)) root.MC.news[nk] = NEWS_NS[nk];
+    }
+  } else {
+    root.MC.news = NS.news;
+  }
   root.MC.journal = NS.journal;
   root.MC.watch = NS.watch;
   root.MC.watchlist = NS.watchlist;

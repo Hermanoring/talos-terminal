@@ -20,7 +20,7 @@
   function boot() {
     var pct = $('mc-boot-pct');
     var steps = ['INITIALIZING · TALOS-II', 'LINKING MARKET FEED', 'SEEDING 24 INSTRUMENTS',
-      'MOUNTING 13 PANES', 'READY'];
+      'MOUNTING 16 PANES', 'READY'];
     var n = 0;
     var timer = global.setInterval(function () {
       n++;
@@ -36,7 +36,7 @@
       if (el) el.className = 'mc-boot is-done';
       W.booted = true;
       if (!ui()) {
-        var host = doc.querySelector('#page-overview [data-body]');
+        var host = doc.querySelector('#mc-page-overview [data-body]');
         if (host) host.innerHTML = '<div class="mc-empty"><b>ui.js 未装载</b><span class="mc-dim mc-fs-11">检查 15 个脚本顺序（§10.2）</span></div>';
         return;
       }
@@ -100,6 +100,18 @@
     /* 2) rail 页面按钮 */
     el = ev.target;
     while (el && el !== doc.body) {
+      if (el.getAttribute && el.getAttribute('data-nav')) {
+        if (ui() && ui().u && ui().u.groupFirst) {
+          var grp = el.getAttribute('data-nav');
+          var target = ui().u.groupFirst(grp, ui().page());
+          if (target) ui().go(target);
+        }
+        return;
+      }
+      if (el.getAttribute && el.getAttribute('data-sub')) {
+        if (ui()) ui().go(el.getAttribute('data-sub'));
+        return;
+      }
       if (el.getAttribute && el.getAttribute('data-page') && !el.closest('#dlg-msg')) {
         if (ui()) ui().go(el.getAttribute('data-page'));
         return;
@@ -125,11 +137,28 @@
     var el = ev.target;
     if (!el || !el.getAttribute) return;
     /* 交易台：任何输入/选择变化都重算凭证 */
-    var inDesk = el.closest && el.closest('#page-trade');
+    var inDesk = el.closest && el.closest('#mc-page-trade');
     if (inDesk || el.getAttribute('data-trade')) {
       if (global.MCPages && global.MCPages.preview && global.G) {
         try { global.MCPages.preview(global.G, global.MCUtil); } catch (e) { /* 输入期容错 */ }
       }
+    }
+    /* 设置弹窗：主题即时切换 */
+    if (el.id === 'set-theme' && ui() && ui().setTheme) {
+      ui().setTheme(el.checked ? 'light' : 'dark');
+    }
+    /* v0.3：公司下拉 / 运营设施下拉 */
+    if (el.id === 'mc-company-sel' && ui()) {
+      ui().act('cmp-pick', el);
+      return;
+    }
+    if (el.id === 'mc-ops-kind' && ui()) {
+      if (ui().keep) ui().keep.opsKind = el.value;
+      return;
+    }
+    if (el.id === 'mc-ops-country' && ui()) {
+      if (ui().keep) ui().keep.opsCountry = el.value;
+      return;
     }
   }
 

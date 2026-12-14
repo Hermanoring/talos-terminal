@@ -571,9 +571,9 @@ group('L. 综合与日循环');
 /* ==================== M. 契约补丁（qa 反馈） ==================== */
 group('M. 契约补丁');
 (function m() {
-  ok(MC.CONST.APP_VERSION === '0.2.0', 'M1 CONST.APP_VERSION=0.2.0', String(MC.CONST.APP_VERSION));
+  ok(MC.CONST.APP_VERSION === '0.3.0', 'M1 CONST.APP_VERSION=0.3.0（v0.3.0 版本升级等价替换）', String(MC.CONST.APP_VERSION));
   ok(MC.VERSION === '0.1.0-exp' && MC.CONST.VERSION === MC.VERSION, 'M2 MC.VERSION 别名同源（存档命名空间仍 0.1.0-exp）', MC.VERSION + '/' + MC.CONST.VERSION);
-  ok(MC.APP_VERSION === '0.2.0' && MC.CONST.APP_VERSION === '0.2.0' && MC.VERSION === '0.1.0-exp', 'M2b MC.APP_VERSION=0.2.0 且 CONST.VERSION/VERSION 保持 0.1.0-exp（存档空间不变）', MC.APP_VERSION + '/' + MC.VERSION);
+  ok(MC.APP_VERSION === '0.3.0' && MC.CONST.APP_VERSION === '0.3.0' && MC.VERSION === '0.1.0-exp', 'M2b MC.APP_VERSION=0.3.0 且 CONST.VERSION/VERSION 保持 0.1.0-exp（存档空间不变；v0.3.0 版本升级等价替换）', MC.APP_VERSION + '/' + MC.VERSION);
 
   var S = fresh(11);
   var idx = MC.market.find(S, 'TLX.IDX');
@@ -1120,6 +1120,633 @@ group('T. 盘口空簿补单回归（P1）');
     });
   });
   ok(t4bad.length === 0, 'T4 seeds [1,3,7] 推进 1440 tick 后全标的 bestBid>0、bestAsk>0、bestBid<bestAsk、bestAsk 在 last ±25% 内', t4bad.slice(0, 4).join(' | '));
+})();
+
+/* ============== U. v0.3.0 模拟引擎（公司账本/董事会/设施/新闻/迁移/确定性/性能） ============== */
+group('U. v0.3.0 模拟引擎（公司账本/董事会/设施/新闻/迁移/确定性/性能）');
+(function u() {
+  function r2(x) { return Math.round(x * 100) / 100; }
+  function r4(x) { return Math.round(x * 10000) / 10000; }
+  function r6(x) { return Math.round(x * 1000000) / 1000000; }
+  function clampN(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
+  function prepCo(S, idx) {
+    var co = S.companies[idx || 0];
+    var L = S.companyLedger[co.id];
+    L.shares = 1000000;
+    co.shares = 1000000;
+    return { co: co, L: L, id: co.id, sym: co.ticker };
+  }
+  function addPos(S, sym, qty) {
+    var inst = MC.market.find(S, sym);
+    var px = inst ? inst.last : 1;
+    var p = MC.trade.position(S, sym);
+    if (p) {
+      p.qty = qty; p.mark = px; p.mktValue = r2(qty * px);
+      return p;
+    }
+    p = {
+      sym: sym, kind: 'stock', qty: qty, avgCost: px, mark: px, mult: 1,
+      openDay: S.clock.day, lev: 1, realized: 0, unrealized: 0, unrealizedPct: 0,
+      mktValue: r2(qty * px), borrow: null
+    };
+    S.positions.push(p);
+    return p;
+  }
+  function forceNext(S, rate, wantSuccess) {
+    var guard = 0;
+    while (guard++ < 1000) {
+      var v = MC.rng.peek(S);
+      if (wantSuccess ? (v < rate) : (v >= rate)) return;
+      MC.rng.next(S);
+    }
+  }
+  function expRate(S, id) {
+    var st = MC.company.stake(S, id);
+    var co = MC.company.find(S, id);
+    var sent = MC.events.sentimentOf(S, co.sym) || 0;
+    return clampN(0.25 + st.pct * 2 + (sent > 0 ? 0.1 : 0), 0, 0.85);
+  }
+
+  /* ---------- U1 公司账本 / 详情 ---------- */
+  var S1 = fresh(20261214);
+  var cl = MC.company.list(S1);
+  ok(cl.length === D.companies.length, 'U1a MC.company.list 返回全部公司', String(cl.length));
+  ok(cl.every(function (c) {
+    return c.ledger && Array.isArray(c.ledger.quarters) && Array.isArray(c.ledger.dividends) &&
+      c.cash > 0 && c.equity > 0 && c.debt > 0 && c.shares > 0 && typeof c.price === 'number';
+  }), 'U1b 每家公司账本有合理初值（cash/equity/debt/shares>0 且季度/股息数组存在）');
+  var co0 = S1.companies[0];
+  ok(MC.company.detail(S1, co0.ticker).id === co0.id && MC.company.detail(S1, co0.id).id === co0.id && MC.company.detail(S1, 'no_such_co') === null,
+    'U1c detail 支持 id/ticker 且未知公司返回 null');
+  var lgCopy = MC.company.ledger(S1, co0.id);
+  lgCopy.cash = -999;
+  ok(MC.company.ledger(S1, co0.id).cash !== -999 && MC.company.ledger(S1, co0.id).cash === S1.companyLedger[co0.id].cash,
+    'U1d ledger 返回深拷贝（修改副本不影响账本）');
+
+  /* ---------- U2 季度结算 / 税 / EPS / 分红 ---------- */
+  var Sq = fresh(20261214);
+  var cq = prepCo(Sq, 0);
+  cq.co.revenueBase = -1; /* 冻结当日收入/opex 为 0（finParams 对负值不回落默认） */
+  cq.L.payoutRatio = 0.5;
+  cq.L.period = { revenue: 1000000, opex: 600000, dayStart: 1 };
+  addPos(Sq, cq.sym, 100000);
+  var cashBeforeQ = Sq.cash;
+  var ledCash0 = cq.L.cash, ledEq0 = cq.L.equity;
+  Sq.clock.day = 90;
+  var qRes = MC.company.dailyAccrue(Sq);
+  var q = cq.L.quarters[cq.L.quarters.length - 1];
+  ok(!!q && q.dayStart === 1 && q.dayEnd === 90, 'U2a 季末日终生成季度（dayStart=1 dayEnd=90）', q ? q.dayStart + '-' + q.dayEnd : 'none');
+  ok(q.revenue === 1000000 && q.opex === 600000, 'U2b 季度收入 1,000,000 / opex 600,000', q.revenue + '/' + q.opex);
+  ok(q.tax === 84000 && q.netIncome === 316000, 'U2c 税率 21%：税 84,000 / 净利 316,000', q.tax + '/' + q.netIncome);
+  ok(q.eps === 0.316, 'U2d EPS = 净利/股数 = 0.316（100 万股）', String(q.eps));
+  ok(q.cash === r2(ledCash0 + 316000) && q.debt === cq.L.debt && q.equity === r2(ledEq0 + 316000),
+    'U2e 季度快照 cash/debt/equity 与净利结转一致');
+  var divRec = cq.L.dividends[cq.L.dividends.length - 1];
+  ok(divRec && divRec.day === 90 && divRec.perShare === 0.158 && divRec.total === 158000,
+    'U2f 净利>0 派息 50%：perShare 0.158 / total 158,000', JSON.stringify(divRec));
+  ok(divRec && cq.L.cash === r2(ledCash0 + 316000 - 158000) && cq.L.equity === r2(ledEq0 + 316000 - 158000),
+    'U2g 派息后公司现金/权益扣减 158,000');
+  ok(Sq.cash === r2(cashBeforeQ + 15800) && Sq.stats.dividends === 15800 && Sq.ledger.dividendNet === 15800,
+    'U2h 持仓 10 万股获现金 15,800 并累计 stats.dividends/ledger.dividendNet', String(Sq.cash - cashBeforeQ));
+  ok(cq.L.period.revenue === 0 && cq.L.period.opex === 0 && cq.L.period.dayStart === 91, 'U2i 季末后 period 重置且 dayStart=91');
+  var qOut = qRes.quarters.filter(function (x) { return x.id === cq.id; })[0];
+  var dOut = qRes.dividends.filter(function (x) { return x.id === cq.id; })[0];
+  ok(!!qOut && qOut.quarter.eps === 0.316 && !!dOut && dOut.paid === 15800 && dOut.day === 90 && dOut.perShare === 0.158,
+    'U2j dailyAccrue 返回 quarters/dividends（含持仓者实付 paid）', JSON.stringify(dOut));
+  ok(Sq.journal.some(function (j) { return j.text.indexOf('季度业绩') >= 0; }) &&
+    Sq.journal.some(function (j) { return j.text.indexOf('季度派息') >= 0; }), 'U2k journal 记录季度业绩与季度派息');
+  var detQ = MC.company.detail(Sq, cq.id);
+  ok(detQ.lastQuarter && detQ.eps === 0.316 && detQ.netIncome === 316000 && detQ.quarters.length === 1,
+    'U2l detail 暴露 lastQuarter/eps/netIncome/quarters');
+
+  /* 亏损季：无税、净利为负、不派息、现金/权益减少 */
+  var Sl = fresh(20261214);
+  var cl2 = prepCo(Sl, 1);
+  cl2.co.revenueBase = -1;
+  cl2.L.payoutRatio = 0.5;
+  cl2.L.period = { revenue: 500000, opex: 600000, dayStart: 1 };
+  var lcash0 = cl2.L.cash, leq0 = cl2.L.equity;
+  Sl.clock.day = 90;
+  var lRes = MC.company.dailyAccrue(Sl);
+  var ql = cl2.L.quarters[cl2.L.quarters.length - 1];
+  ok(ql.revenue === 500000 && ql.opex === 600000 && ql.tax === 0 && ql.netIncome === -100000 && ql.eps === -0.1,
+    'U2m 亏损季：tax=0 / netIncome=-100,000 / eps=-0.1', JSON.stringify(ql));
+  ok(ql.cash === r2(lcash0 - 100000) && ql.equity === r2(leq0 - 100000), 'U2n 亏损季现金/权益减少 100,000');
+  ok(cl2.L.dividends.length === 0 && lRes.dividends.every(function (x) { return x.id !== cl2.id; }), 'U2o 亏损季不派息（dividends 长度 0）');
+  ok(cl2.L.period.dayStart === 91 && cl2.L.period.revenue === 0, 'U2p 亏损季同样重置 period');
+
+  /* ---------- U3 股权与董事会 ---------- */
+  var Ss = fresh(20261214);
+  var cs = prepCo(Ss, 0);
+  var st0 = MC.company.stake(Ss, cs.id);
+  ok(st0.shares === 0 && st0.pct === 0 && st0.seats === 0 && st0.control === false, 'U3a 无持仓：shares/pct/seats 0、control false');
+  addPos(Ss, cs.sym, 40000);
+  var st4 = MC.company.stake(Ss, cs.id);
+  ok(st4.seats === 0 && st4.control === false && st4.pct === 0.04, 'U3b 4% 持仓无席位', JSON.stringify(st4));
+  addPos(Ss, cs.sym, 50000);
+  var st5 = MC.company.stake(Ss, cs.sym);
+  ok(st5.seats === 1 && st5.shares === 50000 && st5.pct === 0.05 && JSON.stringify(st5) === JSON.stringify(MC.company.stake(Ss, cs.id)),
+    'U3c 5%→1 席；ticker 与 id 查询一致', JSON.stringify(st5));
+  addPos(Ss, cs.sym, 150000);
+  ok(MC.company.stake(Ss, cs.id).seats === 2, 'U3d 15%→2 席');
+  addPos(Ss, cs.sym, 300000);
+  ok(MC.company.stake(Ss, cs.id).seats === 3, 'U3e 30%→3 席');
+  addPos(Ss, cs.sym, 500000);
+  var st50 = MC.company.stake(Ss, cs.id);
+  ok(st50.seats === 3 && st50.pct === 0.5 && st50.control === true, 'U3f 50%：3 席且 control=true', JSON.stringify(st50));
+  var ov1 = MC.board.overview(Ss, cs.id);
+  ok(ov1.seats === 5 && ov1.stakePct === 0.5 && ov1.playerSeats === 3 && ov1.control === true && ov1.canControl === true &&
+    ov1.thresholds.join(',') === '0.05,0.15,0.3', 'U3g board.overview 字段（seats=5 / thresholds / playerSeats / control / canControl）', JSON.stringify(ov1.thresholds));
+  var So15 = fresh(20261214);
+  var c15 = prepCo(So15, 0);
+  addPos(So15, c15.sym, 150000);
+  var ov15 = MC.board.overview(So15, c15.id);
+  ok(ov15.playerSeats === 2 && ov15.control === false && ov15.canControl === false && ov15.stakePct === 0.15 && ov15.seats === 5,
+    'U3h board.overview 15%→2 席、canControl=false', JSON.stringify(ov15));
+
+  /* 权限：无席位（含 4% 边界）不能 dividend/buyback/issue/propose */
+  var Sp = fresh(20261214);
+  var cp = prepCo(Sp, 0);
+  addPos(Sp, cp.sym, 40000);
+  var pd = MC.company.dividend(Sp, cp.id, 0.01);
+  var pb = MC.company.buyback(Sp, cp.id, 100);
+  var pi = MC.company.issue(Sp, cp.id, 100);
+  var pp = MC.board.propose(Sp, cp.id, 'payout', { perShare: 0.01 });
+  ok(pd.ok === false && pd.why === '无董事会席位', 'U3i 无席位 dividend 被拒（why=无董事会席位）', JSON.stringify(pd));
+  ok(pb.ok === false && pb.why === '无董事会席位', 'U3j 无席位 buyback 被拒', JSON.stringify(pb));
+  ok(pi.ok === false && pi.why === '无董事会席位', 'U3k 无席位 issue 被拒', JSON.stringify(pi));
+  ok(pp.ok === false && pp.why === '无董事会席位' && pp.effect === null, 'U3l 无席位 propose 被拒且 effect=null', JSON.stringify(pp));
+
+  /* 有席位操作：dividend / buyback / issue */
+  var Sd = fresh(20261214);
+  var cd = prepCo(Sd, 0);
+  addPos(Sd, cd.sym, 50000);
+  Sd.cash = 1000000;
+  var pBeforeD = MC.market.find(Sd, cd.sym).last;
+  var cashBeforeD = Sd.cash;
+  var lcashBeforeD = cd.L.cash;
+  var dv = MC.company.dividend(Sd, cd.id, 0.01);
+  ok(dv.ok === true && dv.perShare === 0.01 && dv.total === 10000 && dv.paid === 500 && dv.price === r2(pBeforeD * 0.99),
+    'U3m dividend 1 分/股：total 10,000 / paid 500 / 股价 -1%', JSON.stringify(dv));
+  ok(Sd.cash === r2(cashBeforeD + 500) && cd.L.cash === r2(lcashBeforeD - 10000) && cd.L.dividends[cd.L.dividends.length - 1].perShare === 0.01,
+    'U3n dividend 现金流（玩家 +500、公司 -10,000、账本记录）');
+  var pBeforeB = MC.market.find(Sd, cd.sym).last;
+  var lcashBeforeB = cd.L.cash;
+  var bb = MC.company.buyback(Sd, cd.id, 1000);
+  ok(bb.ok === true && bb.qty === 1000 && bb.cost === r2(1000 * pBeforeB) && bb.shares === 999000 && bb.price === r2(pBeforeB * 1.015),
+    'U3o buyback 1000 股：成本 1000×现价、股数 -1000、股价 +1.5%', JSON.stringify(bb));
+  ok(cd.L.shares === 999000 && cd.co.shares === 999000 && cd.L.cash === r2(lcashBeforeB - bb.cost) &&
+    cd.L.buybacks.length === 1 && cd.L.buybacks[0].shares === 1000, 'U3p buyback 账本：L.shares/co.shares/现金/buybacks 一致');
+  ok(MC.company.stake(Sd, cd.id).shares === 50000 && MC.company.stake(Sd, cd.id).pct === r4(50000 / 999000),
+    'U3q buyback 后持仓股数不变、pct 按新总股本计算', String(MC.company.stake(Sd, cd.id).pct));
+  var pBeforeI = MC.market.find(Sd, cd.sym).last;
+  var lcashBeforeI = cd.L.cash, leqBeforeI = cd.L.equity;
+  var isu = MC.company.issue(Sd, cd.id, 1000);
+  ok(isu.ok === true && isu.qty === 1000 && isu.proceeds === r2(1000 * pBeforeI) && isu.shares === 1000000 && isu.price === r2(pBeforeI * 0.98),
+    'U3r issue 1000 股：募资 1000×现价、股数 +1000、股价 -2%', JSON.stringify(isu));
+  ok(cd.L.shares === 1000000 && cd.L.cash === r2(lcashBeforeI + isu.proceeds) && cd.L.equity === r2(leqBeforeI + isu.proceeds) && cd.L.issues.length === 1,
+    'U3s issue 账本：现金/权益 + 募资、股数恢复 100 万、issues 记录');
+
+  /* ---------- U4 要约收购 tenderOffer ---------- */
+  var St = fresh(20261214);
+  var ct = prepCo(St, 0);
+  St.cash = 1e12;
+  var curT = MC.market.find(St, ct.sym).last;
+  var offerPx = r2(curT * 1.06);
+  var tLow = MC.board.tenderOffer(St, ct.id, 0.05, r2(curT * 1.04));
+  ok(tLow.ok === false && tLow.why === '要约价过低', 'U4a 要约价 < 现价×1.05 被拒（why=要约价过低）', JSON.stringify(tLow));
+  var tOver = MC.board.tenderOffer(St, ct.id, 0.41, offerPx);
+  ok(tOver.ok === false && tOver.why === '超过单次要约上限', 'U4b 单次 >40% 被拒（why=超过单次要约上限）', JSON.stringify(tOver));
+  var Sm = fresh(20261214);
+  var cm = prepCo(Sm, 0);
+  var curM = MC.market.find(Sm, cm.sym).last;
+  var tPoor = MC.board.tenderOffer(Sm, cm.id, 0.05, r2(curM * 1.06));
+  ok(tPoor.ok === false && tPoor.why === '现金不足' && Sm.cash === 100000, 'U4c 现金不足被拒（why=现金不足，现金不变）', JSON.stringify(tPoor));
+  var Ssucc = fresh(20261214);
+  var csucc = prepCo(Ssucc, 0);
+  Ssucc.cash = 1e12;
+  var curS = MC.market.find(Ssucc, csucc.sym).last;
+  var pxS = r2(curS * 1.06);
+  var cashBeforeT = Ssucc.cash;
+  var tOk = MC.board.tenderOffer(Ssucc, csucc.id, 0.05, pxS);
+  ok(tOk.ok === true && tOk.qty === 50000 && tOk.pct === 0.05 && tOk.cost === r2(50000 * pxS) && tOk.price === pxS,
+    'U4d 要约成功：5% 流通盘=50,000 股、按均价扣现金', JSON.stringify({ ok: tOk.ok, qty: tOk.qty, pct: tOk.pct, cost: tOk.cost }));
+  ok(Ssucc.cash === r2(cashBeforeT - tOk.cost) && MC.trade.position(Ssucc, csucc.sym).qty === 50000 && MC.company.stake(Ssucc, csucc.id).shares === 50000,
+    'U4e 要约成交：现金减少 cost、持仓 +50,000 股');
+  ok(tOk.newPrice > curS && tOk.newPrice >= r2(curS * 1.01) - 0.011 && tOk.newPrice <= r2(curS * 1.02) + 0.011 && tOk.newPrice === MC.market.find(Ssucc, csucc.sym).last,
+    'U4f 要约后现价 +1%–2% 且写回标的', 'cur=' + curS + ' new=' + tOk.newPrice);
+  ok(Ssucc.board[csucc.id].proposals.length === 1 && Ssucc.board[csucc.id].proposals[0].type === 'tender' &&
+    Ssucc.board[csucc.id].lastActionDay === Ssucc.clock.day && Ssucc.journal.some(function (j) { return j.text.indexOf('要约收购') >= 0; }),
+    'U4g 要约记入 proposals/lastActionDay 与 journal');
+  ok(MC.company.stake(Ssucc, csucc.id).seats === 1, 'U4h 要约后 5% 持仓获得 1 席');
+  ok(JSON.stringify(tLow).length > 0 && St.companyLedger[ct.id].shares === 1000000, 'U4i 失败要约不改变股本');
+
+  /* ---------- U5 代理权争夺 proxyFight ---------- */
+  var Sf = fresh(20261214);
+  var cf = prepCo(Sf, 0);
+  Sf.cash = 1e9;
+  var rateF = expRate(Sf, cf.id);
+  var priceF = MC.market.find(Sf, cf.sym).last;
+  var costF = Math.max(2000, r2(priceF * 1000000 * 0.02));
+  forceNext(Sf, rateF, true);
+  var cashBeforeF = Sf.cash;
+  var pfWin = MC.board.proxyFight(Sf, cf.id);
+  ok(pfWin.ok === true && pfWin.success === true && pfWin.rate === r4(rateF) && pfWin.rate >= 0.25 && pfWin.rate <= 0.85 &&
+    pfWin.cost === costF && pfWin.proxyUntil === Sf.clock.day + 90, 'U5a proxyFight 成功：成功率 0.25、cost=2%市值、proxyUntil=day+90', JSON.stringify({ rate: pfWin.rate, cost: pfWin.cost, until: pfWin.proxyUntil }));
+  ok(Sf.cash === r2(cashBeforeF - costF), 'U5b proxyFight 扣款 cost 正确', 'delta=' + r2(cashBeforeF - Sf.cash));
+  var stF = MC.company.stake(Sf, cf.id);
+  var ovF = MC.board.overview(Sf, cf.id);
+  ok(stF.seats === 1 && stF.proxySeat === 1 && stF.baseSeats === 0 && ovF.playerSeats === 1 && ovF.proxyActive === true && ovF.proxyUntil === Sf.clock.day + 90,
+    'U5c 成功获得临时 1 席（baseSeats 0 + proxySeat 1）且 board.overview 同步', JSON.stringify(stF));
+  ok(Sf.board[cf.id].proposals.length === 1 && Sf.board[cf.id].proposals[0].type === 'proxy' && Sf.board[cf.id].proposals[0].success === true &&
+    Sf.journal.some(function (j) { return j.text.indexOf('代理权争夺') >= 0; }), 'U5d 代理权争夺记入 proposals 与 journal');
+  Sf.clock.day = Sf.board[cf.id].proxyUntil;
+  var stExp = MC.company.stake(Sf, cf.id);
+  ok(stExp.seats === 0 && stExp.proxySeat === 0 && MC.board.overview(Sf, cf.id).proxyActive === false,
+    'U5e proxyUntil 到期（day>=until）后临时席位失效');
+
+  var Sf2 = fresh(20261214);
+  var cf2 = prepCo(Sf2, 0);
+  Sf2.cash = 1e9;
+  var rateF2 = expRate(Sf2, cf2.id);
+  var costF2 = Math.max(2000, r2(MC.market.find(Sf2, cf2.sym).last * 1000000 * 0.02));
+  forceNext(Sf2, rateF2, false);
+  var cashBeforeF2 = Sf2.cash;
+  var pfLose = MC.board.proxyFight(Sf2, cf2.id);
+  ok(pfLose.ok === true && pfLose.success === false && pfLose.why === '代理权争夺失败' && pfLose.proxyUntil === 0 && pfLose.rate >= 0.25 && pfLose.rate <= 0.85,
+    'U5f proxyFight 失败：返回 success=false/why，无临时席位且 rate∈[0.25,0.85]', JSON.stringify(pfLose));
+  ok(Sf2.cash === r2(cashBeforeF2 - costF2) && MC.company.stake(Sf2, cf2.id).seats === 0 && Sf2.board[cf2.id].proxyUntil === 0 &&
+    Sf2.board[cf2.id].proposals[0].success === false, 'U5g 失败同样扣款 cost、无席位、proposal 记录 success=false');
+
+  var Sf3 = fresh(20261214);
+  var cf3 = prepCo(Sf3, 0);
+  addPos(Sf3, cf3.sym, 600000);
+  Sf3.cash = 1e9;
+  var rateF3 = expRate(Sf3, cf3.id);
+  var pfCap = MC.board.proxyFight(Sf3, cf3.id);
+  ok(rateF3 === 0.85 && pfCap.rate === 0.85, 'U5h 60% 持仓成功率上限 clamp 到 0.85', 'rate=' + pfCap.rate);
+  ok(MC.company.stake(Sf3, cf3.id).control === true, 'U5i 60% 持仓 control=true');
+
+  var Sf4 = fresh(20261214);
+  var cf4 = prepCo(Sf4, 0);
+  var priceF4 = MC.market.find(Sf4, cf4.sym).last;
+  var costF4 = Math.max(2000, r2(priceF4 * 1000000 * 0.02));
+  var pfPoor = MC.board.proxyFight(Sf4, cf4.id);
+  ok(costF4 > 100000 && pfPoor.ok === false && pfPoor.why === '现金不足' && pfPoor.cost === costF4 && Sf4.cash === 100000,
+    'U5j 代理权争夺现金不足：报错且不扣钱', JSON.stringify(pfPoor));
+
+  /* ---------- U6 propose 三种议案 ---------- */
+  var Sb = fresh(20261214);
+  var cb = prepCo(Sb, 0);
+  addPos(Sb, cb.sym, 50000);
+  Sb.cash = 1000000;
+  var cashBeforePay = Sb.cash;
+  var pr1 = MC.board.propose(Sb, cb.id, 'payout', { perShare: 0.01 });
+  ok(pr1.ok === true && pr1.why === null && pr1.type === 'payout' && pr1.effect && pr1.effect.type === 'payout' &&
+    pr1.effect.perShare === 0.01 && pr1.effect.total === 10000 && pr1.effect.paid === 500,
+    'U6a propose payout：effect.perShare/total/paid 正确', JSON.stringify(pr1.effect));
+  ok(Sb.cash === r2(cashBeforePay + 500) && cb.L.dividends[cb.L.dividends.length - 1].total === 10000, 'U6b propose payout 实际派息入账');
+
+  var priceB = MC.market.find(Sb, cb.sym).last;
+  var sharesB = cb.L.shares;
+  var pr2 = MC.board.propose(Sb, cb.id, 'buyback', { qty: 1000 });
+  ok(pr2.ok === true && pr2.effect.type === 'buyback' && pr2.effect.qty === 1000 && pr2.effect.cost === r2(1000 * priceB) &&
+    pr2.effect.shares === sharesB - 1000 && pr2.effect.price === r2(priceB * 1.015),
+    'U6c propose buyback：effect qty/cost/shares/price 正确', JSON.stringify(pr2.effect));
+
+  var priceI = MC.market.find(Sb, cb.sym).last;
+  var sharesI = cb.L.shares;
+  var pr3 = MC.board.propose(Sb, cb.id, 'issue', { qty: 1000 });
+  ok(pr3.ok === true && pr3.effect.type === 'issue' && pr3.effect.qty === 1000 && pr3.effect.proceeds === r2(1000 * priceI) &&
+    pr3.effect.shares === sharesI + 1000 && pr3.effect.price === r2(priceI * 0.98),
+    'U6d propose issue：effect qty/proceeds/shares/price 正确', JSON.stringify(pr3.effect));
+  ok(Sb.board[cb.id].proposals.length === 3 && Sb.board[cb.id].proposals.every(function (p) { return p.by === 'player'; }) &&
+    Sb.board[cb.id].proposals.map(function (p) { return p.type; }).join(',') === 'payout,buyback,issue',
+    'U6e 三项议案按序记入 board.proposals（by=player）');
+  ok(Sb.board[cb.id].lastActionDay === Sb.clock.day && Sb.journal.filter(function (j) { return j.text.indexOf('董事会通过议案') >= 0; }).length === 3,
+    'U6f propose 更新 lastActionDay 并写 journal 3 条');
+  var pr4 = MC.board.propose(Sb, cb.id, 'unknown', {});
+  ok(pr4.ok === false && pr4.why === '未知议案' && pr4.effect === null, 'U6g 未知议案被拒（why=未知议案）', JSON.stringify(pr4));
+
+  /* ---------- U7 AI 回购（确定性、+1.5%、不消耗 S.rng） ---------- */
+  var Sa = fresh(20261214), Sb2 = fresh(20261214);
+  var sameAi = true, rngKept = true, aiCount = 0, firstAi = null;
+  for (var dAi = 1; dAi <= 90; dAi++) {
+    Sa.clock.day = dAi; Sb2.clock.day = dAi;
+    var beforeLastAi = {};
+    Sa.companies.forEach(function (c) { beforeLastAi[c.id] = MC.market.find(Sa, c.ticker).last; });
+    var rngA0 = Sa.rng;
+    var ea = MC.company.aiTick(Sa);
+    var eb = MC.company.aiTick(Sb2);
+    if (Sa.rng !== rngA0) rngKept = false;
+    if (JSON.stringify(ea) !== JSON.stringify(eb)) sameAi = false;
+    aiCount += ea.length;
+    if (ea.length && !firstAi) {
+      var ev0 = ea[0];
+      firstAi = {
+        day: dAi, id: ev0.id, sym: ev0.sym, qty: ev0.qty, cost: ev0.cost,
+        before: beforeLastAi[ev0.id],
+        after: MC.market.find(Sa, ev0.sym).last,
+        rec: Sa.companyLedger[ev0.id].buybacks[Sa.companyLedger[ev0.id].buybacks.length - 1],
+        proposal: Sa.board[ev0.id].proposals[Sa.board[ev0.id].proposals.length - 1],
+        ledgerAtTime: null
+      };
+    }
+  }
+  ok(aiCount > 0, 'U7a 90 天内 AI 公司发生随机回购（次数>0）', 'aiCount=' + aiCount);
+  ok(sameAi === true, 'U7b AI 回购完全确定（两个同 seed 状态 90 天逐日 aiTick 结果一致）');
+  ok(rngKept === true, 'U7c aiTick 不消耗 S.rng（确定性独立通道）');
+  ok(!!firstAi && firstAi.rec && firstAi.rec.ai === true && firstAi.rec.day === firstAi.day && firstAi.rec.shares === firstAi.qty &&
+    firstAi.rec.price === firstAi.before && firstAi.rec.cost === firstAi.cost,
+    'U7d AI 回购账本记录 {ai:true, day, shares, price, cost}', firstAi ? JSON.stringify(firstAi.rec) : 'none');
+  ok(!!firstAi && firstAi.after === r2(firstAi.before * 1.015), 'U7e AI 回购后股价 +1.5%', firstAi ? firstAi.before + '→' + firstAi.after : 'none');
+  ok(!!firstAi && firstAi.proposal && firstAi.proposal.type === 'buyback' && firstAi.proposal.by === 'ai' &&
+    JSON.stringify(Sa.companies.map(function (c) { return c.price; })) === JSON.stringify(Sb2.companies.map(function (c) { return c.price; })) &&
+    JSON.stringify(Sa.companyLedger) === JSON.stringify(Sb2.companyLedger),
+    'U7f AI 回购写入 board.proposals（by=ai），两状态 90 天后价格/账本一致');
+
+  /* ---------- U8 运营设施 ops ---------- */
+  var Ok = MC.ops.kinds();
+  ok(Ok.length === 6 && Ok.every(function (k) { return k.kind && k.name && k.baseCost > 0 && k.baseYield > 0 && k.baseUpkeep > 0 && k.maxLevel === 5; }),
+    'U8a MC.ops.kinds() 返回 6 类设施定义', String(Ok.length));
+  var kMine = Ok.filter(function (k) { return k.kind === 'mine'; })[0];
+  var dMine = D.facilities.filter(function (k) { return k.kind === 'mine'; })[0];
+  kMine.baseCost = -1;
+  ok(dMine && MC.ops.kinds().filter(function (k) { return k.kind === 'mine'; })[0].baseCost === dMine.baseCost && dMine.baseCost === 60000,
+    'U8b kinds() 返回副本（修改不影响下次调用）且 mine.baseCost=60000');
+
+  var Sok = fresh(20261214);
+  var sum0 = MC.ops.summary(Sok);
+  ok(sum0.count === 0 && sum0.incomePerDay === 0 && sum0.upkeepPerDay === 0 && sum0.netPerDay === 0 &&
+    Object.keys(sum0.byKind).length === 6 && Object.keys(sum0.byKind).every(function (k) { return sum0.byKind[k] === 0; }),
+    'U8c 空设施 summary：count/income/upkeep/net 0 且 byKind 6 类均为 0', JSON.stringify(sum0));
+  Sok.cash = 1e9;
+  var cidOk = Sok.countries[0].id;
+  var stabOk = MC.ops.stability(Sok, cidOk);
+  var expInc1 = r2(2200 * 1 * (0.85 + 0.30 * stabOk));
+  var cashBeforeB = Sok.cash;
+  var bMine = MC.ops.build(Sok, 'mine', cidOk);
+  ok(bMine.ok === true && bMine.id === 'fac1' && bMine.cost === 60000 && Sok.cash === r2(cashBeforeB - 60000) &&
+    Sok.seq.facility === 1 && Sok.facilities.length === 1, 'U8d build mine：扣 60,000、id=fac1、seq.facility=1', JSON.stringify({ ok: bMine.ok, id: bMine.id, cost: bMine.cost }));
+  var f1 = Sok.facilities[0];
+  ok(f1.kind === 'mine' && f1.name === '矿场' && f1.countryId === cidOk && f1.level === 1 && f1.builtDay === 1 &&
+    f1.incomePerDay === expInc1 && f1.upkeepPerDay === 900 && f1.id === 'fac1',
+    'U8e 设施字段完整且 income=baseYield×(0.85+0.30×stability)、upkeep=900', JSON.stringify({ inc: f1.incomePerDay, exp: expInc1, stab: stabOk }));
+  ok(MC.ops.build(Sok, 'nope', cidOk).why === '未知设施类型', 'U8f build 未知类型→未知设施类型');
+  ok(MC.ops.build(Sok, 'mine', 'ZZ_NO').why === '未知国家', 'U8g build 未知国家→未知国家');
+  ok(Sok.journal.some(function (j) { return j.kind === 'ops' && j.text.indexOf('建成') >= 0; }), 'U8h build 写 journal（kind=ops）');
+  var sum1 = MC.ops.summary(Sok);
+  ok(sum1.count === 1 && sum1.incomePerDay === f1.incomePerDay && sum1.upkeepPerDay === 900 &&
+    sum1.netPerDay === r2(f1.incomePerDay - 900) && sum1.byKind.mine === 1 && sum1.byKind.refinery === 0,
+    'U8i 有设施 summary：count/incomePerDay/upkeepPerDay/netPerDay/byKind.mine=1', JSON.stringify(sum1));
+
+  var Sopoor = fresh(20261214);
+  var bPoor = MC.ops.build(Sopoor, 'datacenter', Sopoor.countries[0].id);
+  ok(bPoor.ok === false && bPoor.why === '现金不足' && Sopoor.cash === 100000 && Sopoor.facilities.length === 0,
+    'U8j 现金不足 build datacenter（120,000>100,000）被拒且不扣钱', JSON.stringify(bPoor));
+
+  var cashUp1 = Sok.cash;
+  var up1 = MC.ops.upgrade(Sok, 'fac1');
+  var expInc2 = r2(2200 * 2 * (0.85 + 0.30 * stabOk));
+  ok(up1.ok === true && up1.cost === 60000 && Sok.cash === r2(cashUp1 - 60000) && f1.level === 2 &&
+    f1.incomePerDay === expInc2 && f1.upkeepPerDay === 1800, 'U8k upgrade Lv1→2：cost=baseCost×1、产出/维护翻倍', JSON.stringify({ cost: up1.cost, inc: f1.incomePerDay }));
+  var cashUp2 = Sok.cash;
+  var up2 = MC.ops.upgrade(Sok, 'fac1');
+  ok(up2.ok === true && up2.cost === 120000 && Sok.cash === r2(cashUp2 - 120000) && f1.level === 3 && f1.upkeepPerDay === 2700,
+    'U8l upgrade Lv2→3：cost=baseCost×2');
+  var up3 = MC.ops.upgrade(Sok, 'fac1');
+  var up4 = MC.ops.upgrade(Sok, 'fac1');
+  ok(up3.ok === true && up3.cost === 180000 && up4.ok === true && up4.cost === 240000 && f1.level === 5 &&
+    f1.incomePerDay === r2(2200 * 5 * (0.85 + 0.30 * stabOk)),
+    'U8m upgrade Lv3→4→5：cost=baseCost×3/×4、level=5', JSON.stringify({ lvl: f1.level, inc: f1.incomePerDay }));
+  var upMax = MC.ops.upgrade(Sok, 'fac1');
+  ok(upMax.ok === false && upMax.why === '设施已达最高等级', 'U8n level=5 再升级被拒（why=设施已达最高等级）', JSON.stringify(upMax));
+  var cashSell = Sok.cash;
+  var sell1 = MC.ops.sell(Sok, 'fac1');
+  ok(sell1.ok === true && sell1.refund === 180000 && Sok.cash === r2(cashSell + 180000) &&
+    Sok.facilities.length === 0, 'U8o sell Lv5 mine：返还 60000×5×0.6=180,000 并移除', JSON.stringify({ refund: sell1.refund }));
+  ok(MC.ops.sell(Sok, 'fac1').why === '设施不存在' && MC.ops.upgrade(Sok, 'fac1').why === '设施不存在',
+    'U8p sell/upgrade 不存在的设施→设施不存在');
+
+  var Slim = fresh(20261214);
+  Slim.cash = 1e12;
+  var limCid = Slim.countries[0].id;
+  var ok5Mines = true, ok5Ref = true, ok2Dc = true;
+  for (var iM = 0; iM < 5; iM++) if (!MC.ops.build(Slim, 'mine', limCid).ok) ok5Mines = false;
+  for (var iR = 0; iR < 5; iR++) if (!MC.ops.build(Slim, 'refinery', limCid).ok) ok5Ref = false;
+  for (var iD = 0; iD < 2; iD++) if (!MC.ops.build(Slim, 'datacenter', limCid).ok) ok2Dc = false;
+  ok(ok5Mines && ok5Ref && ok2Dc && Slim.facilities.length === 12, 'U8q 每类≤5、总数≤12：5 矿场+5 精炼厂+2 数据中心=12 可建');
+  var lim6 = MC.ops.build(Slim, 'mine', limCid);
+  ok(lim6.ok === false && lim6.why === '该类设施已达上限', 'U8r 第 6 座矿场被拒（why=该类设施已达上限）', JSON.stringify(lim6));
+  var lim13 = MC.ops.build(Slim, 'logistics', limCid);
+  ok(lim13.ok === false && lim13.why === '设施总数已达上限', 'U8s 第 13 处设施被拒（why=设施总数已达上限）', JSON.stringify(lim13));
+  var sumLim = MC.ops.summary(Slim);
+  ok(sumLim.count === 12 && sumLim.byKind.mine === 5 && sumLim.byKind.refinery === 5 && sumLim.byKind.datacenter === 2 &&
+    sumLim.byKind.logistics === 0, 'U8t 上限状态 summary 计数正确（12 处）', JSON.stringify(sumLim.byKind));
+
+  var Stk = fresh(20261214);
+  Stk.cash = 1e9;
+  var tkCid = Stk.countries[0].id;
+  MC.ops.build(Stk, 'mine', tkCid);
+  MC.ops.build(Stk, 'refinery', tkCid);
+  var incSum = r2(Stk.facilities[0].incomePerDay + Stk.facilities[1].incomePerDay);
+  var upkSum = r2(Stk.facilities[0].upkeepPerDay + Stk.facilities[1].upkeepPerDay);
+  var netSum = r2(incSum - upkSum);
+  var cashBeforeTick = Stk.cash;
+  var opTick1 = MC.ops.tick(Stk);
+  ok(opTick1.income === incSum && opTick1.upkeep === upkSum && opTick1.net === netSum && opTick1.count === 2,
+    'U8u MC.ops.tick 返回 {income,upkeep,net,count}（2 处设施合计）', JSON.stringify(opTick1));
+  ok(Stk.cash === r2(cashBeforeTick + netSum) && Stk.stats.facilityIncome === netSum && Stk.facilities.every(function (f) { return f.incomePerDay > 0 && f.upkeepPerDay > 0; }),
+    'U8v 日结：现金 += net、写回每设施收入/维护、stats.facilityIncome=net');
+  var opTick2 = MC.ops.tick(Stk);
+  ok(opTick2.net === netSum && Stk.stats.facilityIncome === r2(netSum * 2) && Stk.cash === r2(cashBeforeTick + netSum * 2) &&
+    Stk.journal.some(function (j) { return j.kind === 'ops' && j.text.indexOf('设施日结') >= 0; }),
+    'U8w 连续两日：stats.facilityIncome 累计 2×net，journal 记录设施日结');
+  var SnoOp = fresh(20261214);
+  var noJ = SnoOp.journal.length, noCash = SnoOp.cash;
+  var opTick0 = MC.ops.tick(SnoOp);
+  ok(opTick0.income === 0 && opTick0.net === 0 && opTick0.count === 0 && SnoOp.cash === noCash && SnoOp.journal.length === noJ,
+    'U8x 无设施时 tick 返回零且不动现金/日志');
+
+  var Sint = fresh(20261214);
+  Sint.cash = 1e9;
+  var intCid = Sint.countries[0].id;
+  MC.ops.build(Sint, 'mine', intCid);
+  var intFac = Sint.facilities[0];
+  var intNet = r2(intFac.incomePerDay - intFac.upkeepPerDay);
+  var stepRes = MC.step();
+  ok(stepRes.ok === true && stepRes.day === 2 && stepRes.ops && stepRes.ops.count === 1 && stepRes.ops.net === intNet &&
+    stepRes.ops.income === intFac.incomePerDay && stepRes.ops.upkeep === intFac.upkeepPerDay,
+    'U8y MC.step 日终接入设施结算：返回 ops 且 net 一致', JSON.stringify(stepRes.ops));
+  ok(stepRes.company && Array.isArray(stepRes.company.quarters) && Array.isArray(stepRes.company.dividends) && Array.isArray(stepRes.aiBuybacks),
+    'U8z MC.step 返回 company{quarters,dividends} 与 aiBuybacks 数组');
+  ok(Sint.stats.facilityIncome === intNet && Sint.companyLedger[Sint.companies[0].id].period.revenue > 0 &&
+    Sint.companyLedger[Sint.companies[0].id].quarters.length === 0 && Sint.clock.day === 2,
+    'U8aa step 后 stats.facilityIncome=net、公司当日收入计入 period、day 2 未到季末',
+    'facIncome=' + Sint.stats.facilityIncome + ' periodRev=' + Sint.companyLedger[Sint.companies[0].id].period.revenue);
+
+  /* ---------- U9 新闻中心 ---------- */
+  var Sn = fresh(30303);
+  ok(MC.news.categories.length === 6, 'U9a news.categories 6 类');
+  var tplMacro = {
+    id: 'ev.test.macro', kind: 'macro', scope: { type: 'country', countryId: 'CON' }, direction: 'up',
+    weight: 0.2, magnitude: 0.5, lo: 0.1, hi: 0.2, newsCat: 'macro', title: '利率决议测试', body: '宏观正文内容',
+    targets: [], source: 'wire'
+  };
+  var tplSearch = {
+    id: 'ev.test.search', kind: 'macro', scope: { type: 'country', countryId: 'NRV' }, direction: 'up',
+    weight: 0.1, magnitude: 0.3, lo: 0.1, hi: 0.2, newsCat: 'macro', title: 'AlphaBeta 冲击测试', body: '正文 CaseSensitive 关键字',
+    targets: [], source: 'wire'
+  };
+  var nUp = MC.events.spawn(Sn, 'ev.company.neu.order');
+  var nDown = MC.events.spawn(Sn, 'ev.company.neu.cost');
+  var nMacro = MC.events.spawn(Sn, tplMacro);
+  var nSearch = MC.events.spawn(Sn, tplSearch);
+  var nRumor = MC.events.rumor(Sn);
+  ok(Sn.news.length === 5 && !!nUp && !!nDown && !!nMacro && !!nSearch && !!nRumor, 'U9b 生成 5 条新闻（公司×2/宏观×2/传闻×1）', String(Sn.news.length));
+  var CATS = ['macro', 'company', 'rumor', 'market', 'regulatory', 'world'];
+  ok(Sn.news.every(function (n) {
+    return CATS.indexOf(n.cat) >= 0 && typeof n.tone === 'number' && n.tone >= -1 && n.tone <= 1 &&
+      Object.prototype.hasOwnProperty.call(n, 'companyId') && n.read === false;
+  }), 'U9c 每条新闻包含合法 cat/tone/companyId/read:false');
+  ok(nUp.cat === 'company' && nUp.companyId === 'cmp_neu' && nUp.tone > 0, 'U9d 公司利好新闻：cat=company、companyId=cmp_neu、tone>0', nUp.tone);
+  ok(nDown.cat === 'company' && nDown.companyId === 'cmp_neu' && nDown.tone < 0, 'U9e 公司利空新闻：cat=company、companyId=cmp_neu、tone<0', nDown.tone);
+  ok(nMacro.cat === 'macro' && nMacro.companyId === null && nSearch.cat === 'macro' && nSearch.companyId === null,
+    'U9f 宏观新闻：cat=macro、companyId=null');
+  ok(nRumor.kind === 'rumor' && nRumor.cat === 'rumor', 'U9g 传闻：kind=rumor、cat=rumor');
+  var feedRows = MC.events.feed(Sn, { limit: 5 });
+  ok(feedRows.length === 5 && feedRows.every(function (r) { return CATS.indexOf(r.cat) >= 0 && typeof r.tone === 'number' && Object.prototype.hasOwnProperty.call(r, 'companyId'); }),
+    'U9h MC.events.feed 视图同步带 cat/tone/companyId');
+  var listAll = MC.news.list(Sn);
+  ok(listAll.length === 5 && listAll[0].id === Sn.news[Sn.news.length - 1].id && listAll.every(function (x) { return x.read === false; }),
+    'U9i news.list 默认倒序返回全部（最新在前）');
+  var listCo = MC.news.list(Sn, { cat: 'company' });
+  ok(listCo.length === 2 && listCo.every(function (x) { return x.cat === 'company'; }) &&
+    listCo.some(function (x) { return x.id === nUp.id; }) && listCo.some(function (x) { return x.id === nDown.id; }),
+    'U9j news.list({cat:company}) 过滤出 2 条公司新闻', String(listCo.length));
+  var listNeu = MC.news.list(Sn, { companyId: 'cmp_neu' });
+  ok(listNeu.length >= 2 && listNeu.every(function (x) { return x.companyId === 'cmp_neu'; }) &&
+    listNeu.some(function (x) { return x.id === nUp.id; }) && listNeu.some(function (x) { return x.id === nDown.id; }),
+    'U9k news.list({companyId:cmp_neu}) 命中公司新闻', String(listNeu.length));
+  ok(MC.news.list(Sn, { q: 'alphabeta' }).length === 1 && MC.news.list(Sn, { q: 'alphabeta' })[0].id === nSearch.id,
+    'U9l q 忽略大小写匹配 title（alphabeta→AlphaBeta）');
+  ok(MC.news.list(Sn, { q: 'casesensitive' }).length === 1 && MC.news.list(Sn, { q: 'casesensitive' })[0].id === nSearch.id,
+    'U9m q 忽略大小写匹配 body（casesensitive→CaseSensitive）');
+  ok(MC.news.list(Sn, { q: 'no-such-token-xyz' }).length === 0, 'U9n q 无匹配返回空数组');
+  var sumN = MC.news.summary(Sn);
+  var catSum = 0;
+  Object.keys(sumN.byCat).forEach(function (k) { catSum += sumN.byCat[k]; });
+  ok(sumN.total === 5 && sumN.unread === 5 && catSum === 5 && Object.keys(sumN.byCat).length === 6 &&
+    sumN.byCat.company === 2 && sumN.byCat.rumor === 1 && sumN.byCat.macro === 2,
+    'U9o news.summary：total/unread/byCat（6 类、company 2、rumor 1、macro 2）', JSON.stringify(sumN));
+  ok(MC.news.unread(Sn) === 5, 'U9p unread=5');
+  ok(MC.news.markRead(Sn, nUp.id) === 1 && nUp.read === true && MC.news.unread(Sn) === 4 &&
+    MC.news.markRead(Sn, nUp.id) === 0 && MC.news.markRead(Sn, 'no_such_news') === 0,
+    'U9q markRead 单条：首次返回 1、重复/不存在返回 0、unread 递减');
+  var unreadList = MC.news.list(Sn, { unreadOnly: true });
+  ok(unreadList.length === 4 && unreadList.every(function (x) { return x.read === false; }) && MC.news.list(Sn, { unreadOnly: true, limit: 2 }).length === 2,
+    'U9r unreadOnly 过滤与 limit 生效');
+  ok(MC.news.markAllRead(Sn) === 4 && MC.news.unread(Sn) === 0 && MC.news.list(Sn, { unreadOnly: true }).length === 0 &&
+    MC.news.summary(Sn).unread === 0 && MC.news.summary(Sn).total === 5 && MC.news.list(Sn).length === 5,
+    'U9s markAllRead 返回剩余未读数 4；之后 unread=0、历史仍可读');
+
+  /* ---------- U10 旧档迁移 / 存档往返 ---------- */
+  var old = JSON.parse(JSON.stringify(fresh(777)));
+  delete old.companyLedger;
+  delete old.board;
+  delete old.facilities;
+  delete old.stats.facilityIncome;
+  delete old.seq.facility;
+  old.news = [{
+    id: 'nold1', day: 3, hour: 9, kind: 'company', scope: { type: 'company', syms: ['TLX.NEU'], countryId: null, companyId: null },
+    source: 'wire', title: '旧闻', body: '旧闻正文 NEU', sentiment: 0.2, magnitude: 0.4, highImpact: false, rumor: null, tplId: 'ev.old'
+  }];
+  var retM = MC.migrate(old);
+  ok(retM === old, 'U10a migrate 返回原对象');
+  ok(old.companyLedger && Object.keys(old.companyLedger).length === 12 &&
+    Object.keys(old.companyLedger).every(function (k) { var L = old.companyLedger[k]; return L.cash > 0 && L.equity > 0 && L.shares > 0 && Array.isArray(L.quarters); }),
+    'U10b 旧档补 companyLedger（12 家公司账本、合理初值）');
+  ok(old.board && Object.keys(old.board).length === 12 &&
+    Object.keys(old.board).every(function (k) { var B = old.board[k]; return B.seats === 5 && Array.isArray(B.proposals) && B.proxyUntil === 0; }),
+    'U10c 旧档补 board（12 家、seats=5/proposals/proxyUntil）');
+  ok(Array.isArray(old.facilities) && old.facilities.length === 0 && old.stats.facilityIncome === 0 && old.seq.facility === 0,
+    'U10d 旧档补 facilities=[]、stats.facilityIncome=0、seq.facility=0');
+  var oldN = old.news[0];
+  ok(oldN.cat === 'company' && typeof oldN.tone === 'number' && oldN.tone === 0.2 && oldN.companyId === 'cmp_neu' &&
+    oldN.read === false && oldN.scope.companyId === 'cmp_neu', 'U10e 旧新闻补齐 cat/tone/companyId/read（companyId 由 syms 反查）', JSON.stringify({ cat: oldN.cat, tone: oldN.tone, cid: oldN.companyId }));
+  var oldStr = JSON.stringify(old);
+  MC.migrate(old);
+  ok(JSON.stringify(old) === oldStr, 'U10f migrate 幂等（二次调用状态逐字节一致）');
+
+  var old2 = JSON.parse(JSON.stringify(fresh(778)));
+  delete old2.companyLedger; delete old2.board; delete old2.facilities; delete old2.news;
+  delete old2.stats.facilityIncome; delete old2.seq.facility;
+  var retOld2 = null, old2Err = null;
+  try { retOld2 = MC.migrate(old2); } catch (e1) { old2Err = e1; }
+  ok(!old2Err && retOld2 === old2 && Array.isArray(old2.news) && old2.news.length === 0 && old2.companyLedger && old2.board &&
+    Array.isArray(old2.facilities) && old2.stats.facilityIncome === 0 && old2.seq.facility === 0,
+    'U10g 缺 news 字段旧档 migrate 不崩并补默认（news=[]/ledger/board/facilities）', old2Err ? String(old2Err) : '');
+  var ldOld = MC.load({ v: '0.1.0-exp', state: old });
+  ok(ldOld.ok === true && MC.state() === old, 'U10h 旧档 MC.load 成功（初始档版本迁移兜底）', JSON.stringify(ldOld));
+  var oldStep = MC.step();
+  ok(oldStep.ok === true && oldStep.day === 2 && MC.state().clock.day === 2 &&
+    MC.company.list(MC.state()).length === 12 && Array.isArray(MC.state().facilities),
+    'U10i 迁移后的旧档可继续 MC.step 推进到 day 2（公司/设施/新闻齐全）', JSON.stringify({ ok: oldStep.ok, day: oldStep.day }));
+
+  var Srt = fresh(20261215);
+  Srt.cash = 1e9;
+  MC.ops.build(Srt, 'mine', Srt.countries[0].id);
+  MC.events.spawn(Srt, tplSearch);
+  Srt.clock.day = 90;
+  MC.company.dailyAccrue(Srt);
+  var saveP1 = MC.save(Srt, 'v03rt');
+  var ld1 = MC.load('v03rt');
+  var st1 = MC.state();
+  ok(ld1.ok === true && st1.facilities.length === 1 && st1.companyLedger[Srt.companies[0].id].quarters.length === 1 &&
+    st1.news.length === 1 && st1.board && st1.stats.facilityIncome === 0,
+    'U10j save→load 保留 v0.3.0 新字段（facilities/companyLedger/board/news）', JSON.stringify({ ok: ld1.ok, day: ld1.day }));
+  var saveP2 = MC.save('v03rt2');
+  ok(JSON.stringify(saveP2.state.companyLedger) === JSON.stringify(saveP1.state.companyLedger) &&
+    JSON.stringify(saveP2.state.board) === JSON.stringify(saveP1.state.board) &&
+    JSON.stringify(saveP2.state.facilities) === JSON.stringify(saveP1.state.facilities) &&
+    JSON.stringify(saveP2.state.news) === JSON.stringify(saveP1.state.news) &&
+    saveP2.state.stats.facilityIncome === saveP1.state.stats.facilityIncome,
+    'U10k save→load→save：新字段往返一致');
+  ok(MC.ops.summary(st1).count === 1 && MC.news.summary(st1).total === 1 && MC.company.list(st1).length === 12,
+    'U10l 读档后 MC.ops/MC.news/MC.company API 正常');
+
+  /* ---------- U11 同 seed 确定性（新系统）与性能 ---------- */
+  function snapV03(S) {
+    return JSON.stringify({
+      rng: S.rng,
+      ledgers: S.companyLedger,
+      boards: S.board,
+      facilities: S.facilities,
+      facilityIncome: S.stats.facilityIncome,
+      news: S.news.map(function (n) { return [n.id, n.kind, n.cat, n.tone, n.companyId, n.read]; }),
+      companies: S.companies.map(function (c) { return [c.price, c.shares]; })
+    });
+  }
+  var D1 = fresh(4242);
+  MC.tickMinute(1440);
+  var dSnap1 = snapV03(D1);
+  var D2 = fresh(4242);
+  MC.tickMinute(1440);
+  var dSnap2 = snapV03(D2);
+  ok(dSnap1 === dSnap2, 'U11a 同 seed 推进一日：companyLedger/board/facilities/news/ai 回购/价格完全一致', dSnap1.length + '/' + dSnap2.length);
+  ok(D1.rng === D2.rng, 'U11b 同 seed 一日后 RNG 状态一致');
+
+  function benchV03(seed) {
+    fresh(seed);
+    var t0 = Date.now();
+    MC.tickMinute(1440);
+    return Date.now() - t0;
+  }
+  var v1 = benchV03(20261214);
+  var v2 = benchV03(20261214);
+  var vBest = Math.min(v1, v2);
+  console.log('  [perf] v0.3.0 1440 tick: run1=' + v1 + 'ms run2=' + v2 + 'ms best=' + vBest + 'ms');
+  ok(vBest <= 400, 'U11c 性能：1440 tick ≤ 400ms（含公司账本/设施/新闻日结）', 'best=' + vBest + 'ms (run1=' + v1 + ', run2=' + v2 + ')');
 })();
 
 /* ============================ 汇总 ============================ */

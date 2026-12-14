@@ -358,3 +358,115 @@ seed=7 t=1440 anomalies=0
 ### 9.8 最终判定
 
 **ALL GREEN（可打包）。** 终轮证据链：`node --check` 16/16；engine **PASS 294 / FAIL 0**；UI **ALL OK 198 checks**（46.8s，198/0/0，25 张截图，0 失败/0 错误）；ui.html **30/30**；独立探针 `_qa_v02.js` **PASS 33 / FAIL 0**；`_qa_v02_bookbug.js` exit 0（all anomalies=0）；额外 10 seed × 1440 分钟扫描 0 异常；22/23/24 首屏截图买一/卖一与 ≥3 档买盘可见。首轮 P1 记录保留在 9.4，修复证据在 9.5。无未决 P0/P1/P2/P3 项。
+
+## v0.3.0 终验（2026-12-14）
+
+### 10.0 最终结论
+
+**ALL GREEN（可打包）。** v0.3.0 全部承诺项（顶栏嵌套页签、16 页、公司账本、股权董事会、运营设施、新闻中心、K 线 v2、开平动画、整体提亮/亮色主题）均已实装并有独立证据；终轮：`node --check` 16/16；engine **PASS 426 / FAIL 0 / ALL OK**（v0.3.0 组 1440 tick best=175ms）；chart-helper **PASS 114 / FAIL 0**（240-bar 0.055ms）；UI **ALL OK 285 checks**（exit 0，34 张截图，failures=0、errors=[]）；`ui.html` **UI TEST 31/31 ALL PASS**；独立引擎探针 `_qa_v03.js` **PASS 53 / FAIL 0**（exit 0）；独立浏览器探针 `_qa_v03_browser.js` **PASS 41 / FAIL 0**（exit 0）。未发现 P0/P1/P2；仅 2 项 P3 文档/文案 nit + 1 项截图取证说明（均不阻断）。v0.2.0 已关闭项未回退（engine 426 断言含旧 A–T 组，UI 285 断言含 16 页巡览与旧功能）。qa 未修改任何 `app/` 产品文件。
+
+### 10.1 命令与退出码（终轮原文）
+
+环境：Node `v24.22.3`（`D:\DSH\resources\runtime\primary-runtime\dependencies\node\bin\node.exe`）；Edge `Edg/159.0.4402.55`（`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`，headless）；工作目录 `D:\EndfieldMC`。
+
+| # | 命令 | 退出码 | 末尾原文 / 结果 |
+|---|---|---|---|
+| 1 | `node --check app/js/*.js`（PowerShell `foreach` 逐文件，共 16 个） | **0** | 16 个文件全部 `ok`；`files=16 failures=0`；`CHECK_EXIT=0`（app.js chart.js data.js engine.js events.js finance.js hash.js insurance.js market.js pages.js rng.js score.js supply.js terminal-fx.js trade.js ui.js） |
+| 2 | `node test/mc-engine.test.js` | **0** | `[perf] 1440 tick: run1=204ms run2=176ms best=176ms`；`[perf] v0.3.0 1440 tick: run1=199ms run2=175ms best=175ms`；`PASS 426 / FAIL 0`；`ALL OK`；日志 `shot-ef/v03/qa-engine.log` |
+| 3 | `node test/chart-helper.js` | **0** | `INFO  pure-240-bar (scale+MA5/10/20): 0.055 ms`；`RESULT  PASS 114  FAIL 0  TOTAL 114`；日志 `shot-ef/v03/qa-chart-helper.log` |
+| 4 | `node test/mc-ui.js` | **0** | `用时 108.0s · 截图 D:\EndfieldMC\shot-ef\mc`；`ALL OK 285 checks`；`last-run.json`: `pass=285 fail=0 skip=0`、`failures=0`、`errors=[]`、`screenshots=34`、`url=http://127.0.0.1:8851/index.html`；日志 `shot-ef/v03/qa-mc-ui.log`（含 P K 线 v2 P01–P12、Q 开平动画 Q01–Q09） |
+| 5 | Edge `--headless=new --disable-gpu --allow-file-access-from-files --user-data-dir=<临时> --virtual-time-budget=30000 --dump-dom file:///D:/EndfieldMC/test/ui.html` | **0** | DOM 含 `<title>UI TEST 31/31 ALL PASS</title>`、`<h1>UI TEST · MARGIN CALL · TALOS 0.3.0</h1>`、`<span id="sum" class="good">UI TEST 31/31 · ALL PASS</span>`、`"pass": 31,`、`"fail": 0,`；DOM 37406B 存 `shot-ef/v03/qa-uihtml-dom.html` |
+| 6 | `node test/_qa_v03.js`（独立引擎探针） | **0** | `RESULT  PASS 53  FAIL 0  TOTAL 53`；日志 `shot-ef/v03/qa-probe-engine.log` |
+| 7 | `node test/_qa_v03_browser.js`（独立浏览器探针：自起 8871 静态服务 + Edge CDP 9371） | **0** | `RESULT  PASS 41  FAIL 0  TOTAL 41`；用时 34.7s；`Edg/159.0.4402.55`；日志 `shot-ef/v03/qa-probe-browser.log` |
+
+说明：
+- 命令 1 的 shell 注记同 v0.2.0：PowerShell 不展开 `app/js/*.js`，用 `Get-ChildItem app\js\*.js` 循环逐个 `node --check`。
+- 命令 4 终轮系在最终代码状态（mc-app.css 23:58:22、test/mc-ui.js 23:58:32 之后再改无）上重跑；期间并发改动期间曾跑出一轮 283 checks（已由终轮 285 checks 覆盖）。`shot-ef/mc/` 的 25–30 截图与 01–16 巡览均刷新为终轮产物（34 张）。
+- 命令 5 的 shell 注记：`msedge.exe` 为 GUI 子系统，PowerShell 直接 `&` 会立即返回且无输出；本轮用 `Start-Process -Wait -RedirectStandardOutput` 抓取，耗时约 3.1s。
+- 命令 7 不依赖 Node 全局 fetch（Node 24 的 fetch ERR_ASSERTION 问题），改用 `http`/`https` 模块 + 原生 WebSocket。
+
+### 10.2 独立探针：引擎（`test/_qa_v03.js`，PASS 53 / FAIL 0）
+
+不照抄实现者测试，直接 require `app/js/*.js` 调用引擎 API：
+
+| 项 | 核对内容与实测 |
+|---|---|
+| QA1 确定性/版本 | 同 seed 99 连跑 5 日两次状态序列化完全一致（2218738 字符）；seed 100 不同（2238713 字符）；`MC.APP_VERSION='0.3.0'` |
+| QA2 公司账本 API | `MC.company.detail(S,'cmp_neu')` 与 `detail(S,'TLX.NEU')` 同为 北陆联合/TLX.NEU（price 41.2、shares 900000000、mktCap 37080000000），含 `ledger` 与 `quarters`（新局 quarters=[]、共 12 家公司）；裸短码 `'NEU'` 返回 null（`findCompany` 契约接受 id/ticker/sym/instrumentId，非缺陷） |
+| QA3 董事会/要约 | 初始 `board.overview`：5 席、阈值 `[0.05,0.15,0.3]`、控制线 0.5；按 1.10× 买入 6% 后 `playerSeats=1`、`stakePct=0.06`，现金扣减 2,447,280,000 一致；`tenderOffer(S,id,0.1, 42.85)`（< 最新价 41.2×1.05=43.26）→ `{ok:false, why:'要约价过低'}` 且持仓/现金/订单不变；50% → 拒绝「超过单次要约上限」；无席位发起 `propose` → 拒绝「无董事会席位」 |
+| QA4 运营设施 | `MC.ops.kinds().length===6`（mine,refinery,logistics,datacenter,desk,warehouse）；现金不足 `build` → `{ok:false, why:'现金不足'}` 且现金不变；成功建矿场扣 60,000 与 `summary` 一致（`{count:1, income:2481.16, upkeep:900, net:1581.16}`）；`upgrade` 扣 60,000 至 Lv2；`sell` 返还 72,000；`step()` 后 `ops` 日结算 `{income:1240.58, upkeep:500, net:740.58, count:1}` 且 `facilityIncome` 增量一致 |
+| QA5 新闻中心 | 推进 12 日后 `news.list(S,{unreadOnly:true})` 数量 === `unread(S)`（18）；`summary` `{total:18,unread:18,byCat:{macro:1,company:6,rumor:4,market:1,regulatory:2,world:4}}`；全部条目含 cat/read/tone；`markRead` 1 条后 unread 17；`markAllRead` 后 unread=0；`q:'北陆'` 大小写无关命中 1；`cat:'company'` 筛选 6 条 |
+| QA6 账本日累计/季度 | `step()` 第 1 日 revenue 186,726.30 / opex 123,239.36，dayStart=1；第 2 日 revenue 373,452.60；推进 90 日后 12 家公司各生成 1 条季度记录（90 日/季），字段齐全；EPS 按季度末股数 round6（示例 NEU：`{dayStart:1,dayEnd:90,revenue:16,506,709.62,opex:10,894,428.33,tax:1,178,579.07,netIncome:4,433,702.22,eps:0.004927,cash:6,622,890.10,debt:50,881,000,equity:258,838,702.22}`） |
+| QA7 旧档迁移 | 删去全部 v0.3 新字段的旧存档 `MC.load` 不崩；自动补 `companyLedger`(12)/`board`(12 家 5 席)/`facilities`([])/`news`(11 条，补齐 `{cat,tone,companyId,read:false}`)；迁移后 `step()` 至 day10 正常（cash 100061.65）；`detail`/`board.overview` 可用；`build` 仓储中心成功（cost 35000） |
+
+### 10.3 独立探针：浏览器（`test/_qa_v03_browser.js`，PASS 41 / FAIL 0）
+
+自建 CDP（Runtime.evaluate / Page.captureScreenshot，`shot-ef/v03/qa-*.png`），不依赖 mc-ui 代码：
+
+| 组 | 实测结果 |
+|---|---|
+| A 就绪 | readyState complete、`MC` 已 boot、overview 已渲染（kids=5）、`#mc-ver`=`0.3.0` |
+| B 结构 | `#mc-topnav [data-nav]` 恰好 10 组且顺序为 overview/market/trade/account/risk/company/ops/rank/journal/settings；`#mc-page-*` 16 个且 id 全唯一 |
+| C 页面点击 | 公司→公司账本（len 425，含 12 家公司下拉）、公司→股权与董事会（len 730）、运营（len 965，含设施汇总）、市场→新闻中心（len 327）；二级页签分别为 `[company,company-ledger,company-equity]`、`[operations,supply]`、`[market,news]`；每次切换 console error/异常增量均 0 |
+| D K 线 v2 | 先 `MC.step()` 推进 1 日（tick=1440）生成行情：画布非透明像素 **9.44%**、245 色；红蜡烛/绿蜡烛像素 upPx=6332 / downPx=4141；MA5/MA10/MA20 像素 2726/2187/2303；图例 `O 41.65 H 41.65 L 41.65 C 41.65 V 75 额 3124 MA5 41.50 MA10 41.53 MA20 41.59`；切「全幅」无报错且画布仍非空（9.17%，按钮 on aria-pressed=true）；周期 5m/15m/1h/1D 切换高亮且画布非空（20% / 21.47% / 13.75% / 3.94%）、标题 `TLX.NEU · 5m` 等同步；全程 0 error |
+| E 实时模式 | `#btn-live` 开启 1.5s 后 `S.clock.tick` 1440→1445（+5），`liveOn=true`/aria-pressed=true/data-on=1；再点关闭 `liveOn=false`/pressed=false；无异常 |
+| F 下单动画 | 点「提交订单」弹二次确认（okText「下单」）；确认后 `#mc-trade-flash.on` 立即出现（flash=true）；`S.orders` 0→1、动画终态清除；无异常 |
+| G 亮色主题 | `document.documentElement.dataset.theme='light'` 后 token bg `#f3f0e6` / ink `#17191e` / panel `#fffdf7`，html 画布底色 rgb(243,240,230) 各通道 >200；正文对比度 15.42:1、面包屑 5.8:1；撤销后恢复 rgb(20,22,26) |
+| H 错误汇总 | JS 运行时异常 0、console.error 0、HTTP 4xx/5xx 或资源失败 0（排除 favicon/网络噪音）、原生 alert/confirm/prompt 0 |
+
+### 10.4 视觉复核表（1410×905，终轮截图）
+
+| 截图 | 判定 | 一句话理由 |
+|---|---|---|
+| `shot-ef/mc/30-kline-v2.png` | **通过** | K 线 v2 要素齐全：右侧 y 轴 5 档自适应刻度（44.00/43.00/42.00/41.00/40.00）、MA5/10/20 图例与三条平滑均线、高低标记 43.72/40.27、最新价虚线+价签 42.13、VOL 成交量副图红绿柱、十字线 OHLC 信息框、红绿蜡烛与实时价签，暗底但不发黑 |
+| `shot-ef/mc/25-company-ledger.png` | **通过** | 公司账本：面包屑 公司账本/LEDGER、子页签 公司总览/账本/股权董事会、12 家公司下拉、指标卡（期末现金 6,918,792 CR、派息率 42.0%）、季度报表/柱状/分红/回购四区均正常渲染并带空态文案（D32 首季未生成，合理） |
+| `shot-ef/mc/26-company-equity.png` | **通过** | 股权与董事会：持股比例/席位 0/5/未控股（50%）/代理席位/现金/最新价、持股与席位门槛进度（5%/15%/30%）、5 席可视化、要约收购表单（目标 5、单价 43.97）与规则提示、代理权争夺（基础成功率 25%、预计费用 753,796,118 CR） |
+| `shot-ef/mc/27-operations.png` | **通过** | 运营设施：6 类设施卡（类型/成本/日产出/日维护/最高等级 Lv.5/已达 0/5）、新建设施（类型+国家+建设）、汇总条（设施数/日收入/日维护/日净收入）、已建设施空态正常 |
+| `shot-ef/mc/28-news-center.png` | **通过** | 新闻中心：新闻总数 44/未读 0/当前筛选 44、搜索框、公司筛选、7 个类别 chip（全部 44/宏观 10/公司 16/传闻 6/行情 7/监管 1/世界 4）、卡片含时间/类别/标题/正文/公司标签/来源（TLX.ARS · 弧光半导体 internal/wire/filing） |
+| `shot-ef/mc/29-trade-flash.png` | **通过（备注）** | 下单后画面：成交 toast「买入 TLX.HBC · 成交 1/1」、持仓表 2 行（TLX.NEU/TLX.HBC）与平仓记录 2 行正常；因截图在 `MCUI.go('positions')` 后触发，未拍在 220ms 金条窗口（闪入由探针 F2 flash=true 与 mc-ui Q02/Q03 覆盖） |
+| `shot-ef/v03/qa-light.png` | **通过** | 亮色主题：html 底 rgb(243,240,230) 暖纸色、面板近白、正文深墨（15.42:1）、面包屑 5.8:1，表格/卡片/图表空态/新闻条均可读，无刺眼纯白大块 |
+
+备注（非缺陷）：`26/27/28` 右上角残留的 toast 是 mc-ui 自动化期间触发的失败/操作提示（3.2s 自动消失）；`25` 顶栏负净值与 `27` 现金 -175 为 mc-ui 测试过程状态；`qa-light.png` 顶栏「0.3.0」被成交 toast 短暂遮挡；均已用浅色主题像素抽查确认正文/顶栏品牌字（rgb(50,51,55)）、面包屑（rgb(58,61,66)）实际对比充足。
+
+### 10.5 承诺 → 证据（对照 v0.3-guide §0/§3/§4/§5/§6 与 v0.2-audit）
+
+| 承诺项（v0.3-guide） | 证据 | 结果 |
+|---|---|---|
+| 顶栏替换左侧 rail，10 组一级 `data-nav`，二级嵌套页签在 `#mc-subnav`（market/account/company/ops） | 探针 B1、C1b/C3b/C4b、C2；截图 25–30 顶栏可见；`.mc-app > .mc-rail { display:none !important }`（`app/css/mc-app.css:515`）；`#mc-ver` 0.3.0 | 通过 |
+| 16 个 `#mc-page-*` 页面（旧 13 页保留，news 升级） | 探针 B2/B3（16 unique）；mc-ui 16 页巡览 0 空白 0 错误；`shot-ef/mc/01..16` 34 张截图 | 通过 |
+| 公司总览/公司账本/股权董事会（季度报表、最近 8 季柱状、分红/回购、stake、tenderOffer、proxyFight、提案 disabled、5 席） | 引擎探针 QA2/QA3/QA6；截图 25、26；mc-ui 公司页组（12 家下拉、表格、席位、tender 失败 why、proxy） | 通过 |
+| 运营与设施（6 类卡片、国家、build/升级/出售、汇总条、日结算） | 引擎探针 QA4；截图 27；探针 C3（6 类/汇总渲染）；mc-ui 运营页组（build 成功/现金不足/升级/出售） | 通过 |
+| 新闻中心（搜索、7 类别筛选、公司筛选、未读计数、全部已读、卡片来源/公司、空态） | 引擎探针 QA5；探针 C4；截图 28；mc-ui 新闻组（搜索过滤、类别数、markRead 未读-1） | 通过 |
+| K 线 v2（自适应 y 轴 5–7 刻度、平滑 MA5/10/20、高低标记、最新价虚线+价签、成交量副图、十字线、MA 图例、空态/单 bar、markers、pulse、auto/wide） | 截图 30；chart-helper 114/0（240 bar 0.055ms）；探针 D0–D8（非空 9.44%、红/绿/MA 像素、5 周期切换、全幅、图例含 OHLC）；mc-ui P01–P12（空态/单 bar 安全、markers 传入、pulse、交易台小 K 线、切换标的） | 通过 |
+| 开平动画（`#mc-trade-flash` 220ms、`.mc-row-enter` 170ms、`.mc-row-exit` 180ms、价格数字滚动、成交/已平仓 toast、markers、prefers-reduced-motion） | 探针 F1–F4（flash=true、orders 0→1、终态清除）；mc-ui Q01–Q09（含 .mc-row-enter/.mc-row-exit 生命周期、时长、reduced-motion）；截图 29 | 通过 |
+| 整体提亮 + 亮色主题（暗色四层面板、亮色 `html[data-theme=light]`、K 线 token、对比度） | 探针 G1–G4（亮底 rgb(243,240,230) 通道>200，正文 15.42:1/面包屑 5.8:1）；`shot-ef/v03/art-01-dark.png`、`art-02-light.png`；`shot-ef/v03/qa-light.png`；theme-notes §13/§20 实测值；截图 25–30 暗底层次清晰不发黑；`ui.js` L1081/1091 主题切换+持久化 | 通过 |
+| 数据契约（facilities 6 类、companyFin、既有计数不删改） | data.js 实测：instruments 24 / events 61 / companies 12 / countries 5 / facilities 6（mine,refinery,logistics,datacenter,desk,warehouse）；companyFin 含 shares/revenueBase/costRatio/taxRate/payoutRatio/boardSeats 5/quarterDays 90/seatThresholds[0.05,0.15,0.3]/controlThreshold 0.5 | 通过 |
+| 引擎新 API、迁移兼容、确定性、旧功能回归 | 引擎探针 QA1–QA7 53/0；engine test 426/0（含 U v0.3.0 组及旧 A–T）；UI 285/0（含旧功能与 16 页） | 通过 |
+| 测试门槛（guides §0/§6：engine ≥350、chart-helper、ui ≥250 exit 0、ui.html 30/30） | 426/0；114/0；285/0 exit 0；ui.html 31/31 | 通过 |
+
+### 10.6 问题清单与归属
+
+**P0（阻断打包）**：无。
+**P1（必须修）**：无。
+**P2（建议修）**：无。
+**P3（不阻断，建议）**：
+1. **ui/content（文案）**：新闻中心类别 chip 第 5 个显示「行情」（`shot-ef/mc/28-news-center.png`，对应数据 `cat=market`），v0.3-guide §5.2 写「市场」；引擎/数据 `market` 正常，仅展示文案与指南用词差异，建议统一。
+2. **art/docs（文档同步）**：`docs/theme-notes.md` §13.5（L794）仍列旧亮色令牌（如 `--mc-bg #FFFFFF`、`--mc-ink #FFFFFF`）且 L842 仍称「应用内暂无主题切换/持久化 JS」，与终版实装（`app/css/mc-theme.css:3304` `--mc-bg #f3f0e6`；`app/js/ui.js:1081/1091` 设置 `data-theme` 并持久化 `mc.talos.theme`）不一致；以 CSS/截图为准，建议同步文档。
+3. **ui/test（截图取证说明）**：`29-trade-flash.png` 取自下单后 `MCUI.go('positions')` 之后，拍到的是持仓页+成交 toast+新行，而非 220ms 金条闪入窗口；功能已由 mc-ui Q02 (`flashOn=true`) 与 QA 探针 F2 覆盖，可仅补注释说明或调整截图时机。
+（另：`shot-ef/mc` 截图中的瞬时 toast/负数现金等为 mc-ui 自动化过程状态，不属产品缺陷。）
+
+### 10.7 已修 / 未决
+
+- **已修（均为 qa 探针自身问题，未改产品）**：`_qa_v03.js` 首跑 52/1，QA6.5 因探针用「当前股数」回算 EPS 而产品按季度末股数 round6 计算（示例 NEU eps=0.004927 与 netIncome/sharesClose 一致）——修正探针后 53/0；`_qa_v03_browser.js` 首跑 33/7：D1–D5/D7 因新局 tick=0 尚未生成 bar（探针在 D 段前加 `MC.step()` 推进 1 日，D0 通过），E3 因把 `MCUI.liveOn` 函数当布尔读取（改为调用 `MCUI.liveOn()`）。终跑 41/0。
+- **未决**：无 P0/P1/P2；P3 三项见 10.6（文档/文案/截图取证），不影响打包与发布。
+
+### 10.8 产物与临时文件
+
+- qa 截图（`shot-ef/v03/`）：`qa-kline-v2.png`、`qa-company-ledger.png`、`qa-company-equity.png`、`qa-operations.png`、`qa-news-center.png`、`qa-trade-flash.png`、`qa-light.png`（亮色主题）。
+- qa 日志（`shot-ef/v03/`）：`qa-engine.log`、`qa-chart-helper.log`、`qa-mc-ui.log`、`qa-probe-engine.log`、`qa-probe-browser.log`、`qa-uihtml-dom.html`、`qa-uihtml.err`。
+- 保留的独立探针：`test/_qa_v03.js`（node 引擎）、`test/_qa_v03_browser.js`（node 自起 8871 + Edge CDP 9371，跑完清理进程与临时 profile）；其余临时探针/裁图已清理。
+- 产品文件改动：**无**（qa 仅追加 `docs/qa-report.md`、写 `shot-ef/v03/*`、新增上述两个 `test/_qa_v03*.js`）。
+
+### 10.9 最终判定
+
+**ALL GREEN（可打包）。** 终轮证据链：`node --check` 16/16 exit 0；engine **PASS 426 / FAIL 0 / ALL OK**；chart-helper **PASS 114 / FAIL 0**；UI **ALL OK 285 checks**（exit 0，34 张截图，failures=0、errors=[]）；ui.html **31/31**；引擎独立探针 **53/0**；浏览器独立探针 **41/0**；K 线 v2/公司账本/股权董事会/运营/新闻中心/开平动画/亮色主题截图逐张复核通过；无未决 P0/P1/P2，仅 3 项 P3 非阻断建议。

@@ -21,36 +21,6 @@
 
 <div class="mc-app">
 
-  <!-- ───────────────────────────── 左侧 rail：13 个页面 ─────────────────── -->
-  <aside class="mc-rail" aria-label="主导航">
-    <div class="mc-rail__brand">
-      <span class="mc-rail__mark"></span>
-      <span class="mc-rail__name">TALOS-II</span>
-    </div>
-
-    <nav class="mc-rail__nav" id="mc-rail-nav">
-      <button class="mc-rail__btn on" type="button" data-page="overview" title="总览 · OVERVIEW" aria-label="总览"><span class="mc-rail__ico">▦</span><span class="mc-rail__label">总览</span></button>
-      <button class="mc-rail__btn" type="button" data-page="market" title="行情 · MARKET" aria-label="行情"><span class="mc-rail__ico">▤</span><span class="mc-rail__label">行情</span></button>
-      <button class="mc-rail__btn" type="button" data-page="trade" title="交易台 · TRADE DESK" aria-label="交易台"><span class="mc-rail__ico">⇄</span><span class="mc-rail__label">交易</span></button>
-      <button class="mc-rail__btn" type="button" data-page="positions" title="持仓 · POSITIONS" aria-label="持仓"><span class="mc-rail__ico">▣</span><span class="mc-rail__label">持仓</span></button>
-      <button class="mc-rail__btn" type="button" data-page="risk" title="风控 · RISK" aria-label="风控"><span class="mc-rail__ico">△</span><span class="mc-rail__label">风控</span><span class="mc-rail__badge" id="mc-risk-badge" hidden>!</span></button>
-      <button class="mc-rail__btn" type="button" data-page="bank" title="银行 · BANK" aria-label="银行"><span class="mc-rail__ico">▥</span><span class="mc-rail__label">银行</span></button>
-      <button class="mc-rail__btn" type="button" data-page="insurance" title="保险 · INSURANCE" aria-label="保险"><span class="mc-rail__ico">◈</span><span class="mc-rail__label">保险</span></button>
-      <button class="mc-rail__btn" type="button" data-page="supply" title="供应链 · SUPPLY" aria-label="供应链"><span class="mc-rail__ico">⬢</span><span class="mc-rail__label">供应链</span></button>
-      <button class="mc-rail__btn" type="button" data-page="company" title="公司 · COMPANIES" aria-label="公司"><span class="mc-rail__ico">▩</span><span class="mc-rail__label">公司</span></button>
-      <button class="mc-rail__btn" type="button" data-page="news" title="消息 · NEWS" aria-label="消息"><span class="mc-rail__ico">✉</span><span class="mc-rail__label">消息</span><span class="mc-rail__badge" id="mc-news-badge" hidden>0</span></button>
-      <button class="mc-rail__btn" type="button" data-page="journal" title="日志 · JOURNAL" aria-label="日志"><span class="mc-rail__ico">☰</span><span class="mc-rail__label">日志</span></button>
-      <button class="mc-rail__btn" type="button" data-page="rank" title="评级 · RATING" aria-label="评级"><span class="mc-rail__ico">★</span><span class="mc-rail__label">评级</span></button>
-      <button class="mc-rail__btn" type="button" data-page="settings" title="设置 · SETTINGS" aria-label="设置"><span class="mc-rail__ico">⚙</span><span class="mc-rail__label">设置</span></button>
-    </nav>
-
-    <div class="mc-rail__spacer"></div>
-    <div class="mc-rail__ft">
-      <span id="mc-rail-day">D001</span><br>
-      <span class="mc-rail__ver" id="mc-ver">0.1.0-EXP</span>
-    </div>
-  </aside>
-
   <!-- ───────────────────────────── 顶栏 ─────────────────────────────────── -->
   <header class="mc-top" id="top">
     <div class="mc-top__title"><b>MARGIN CALL</b><span>TALOS-II</span></div>
@@ -83,10 +53,29 @@
     </div>
   </header>
 
-  <!-- ───────────────────────────── 主区：13 个页面 ──────────────────────── -->
+  <!-- ───────────────────────────── 一级页签：10 组 ──────────────────────── -->
+  <nav class="mc-topnav" id="mc-topnav" aria-label="主导航">
+    <button class="mc-topnav__group on" type="button" data-nav="overview" title="总览 · OVERVIEW" aria-label="总览"><span class="mc-topnav__en">OVERVIEW</span><span class="mc-topnav__label">总览</span></button>
+    <button class="mc-topnav__group" type="button" data-nav="market" title="行情 · MARKET" aria-label="行情"><span class="mc-topnav__en">MARKET</span><span class="mc-topnav__label">行情</span><span class="mc-topnav__badge" id="mc-news-badge" hidden>0</span></button>
+    <button class="mc-topnav__group" type="button" data-nav="trade" title="交易台 · TRADE" aria-label="交易台"><span class="mc-topnav__en">TRADE</span><span class="mc-topnav__label">交易台</span></button>
+    <button class="mc-topnav__group" type="button" data-nav="account" title="账户 · ACCOUNT" aria-label="账户"><span class="mc-topnav__en">ACCOUNT</span><span class="mc-topnav__label">账户</span></button>
+    <button class="mc-topnav__group" type="button" data-nav="risk" title="风控 · RISK" aria-label="风控"><span class="mc-topnav__en">RISK</span><span class="mc-topnav__label">风控</span><span class="mc-topnav__badge" id="mc-risk-badge" hidden>!</span></button>
+    <button class="mc-topnav__group" type="button" data-nav="company" title="公司 · COMPANY" aria-label="公司"><span class="mc-topnav__en">COMPANY</span><span class="mc-topnav__label">公司</span></button>
+    <button class="mc-topnav__group" type="button" data-nav="ops" title="运营 · OPERATIONS" aria-label="运营"><span class="mc-topnav__en">OPS</span><span class="mc-topnav__label">运营</span></button>
+    <button class="mc-topnav__group" type="button" data-nav="rank" title="评级 · RATING" aria-label="评级"><span class="mc-topnav__en">RATING</span><span class="mc-topnav__label">评级</span></button>
+    <button class="mc-topnav__group" type="button" data-nav="journal" title="日志 · JOURNAL" aria-label="日志"><span class="mc-topnav__en">JOURNAL</span><span class="mc-topnav__label">日志</span></button>
+    <button class="mc-topnav__group" type="button" data-nav="settings" title="设置 · SETTINGS" aria-label="设置"><span class="mc-topnav__en">SETTINGS</span><span class="mc-topnav__label">设置</span></button>
+    <span class="mc-topnav__spacer"></span>
+    <span class="mc-topnav__ver" id="mc-ver" title="终端版本">0.3.0</span>
+  </nav>
+
+  <!-- ───────────────────────────── 二级页签（按组切换） ────────────────── -->
+  <nav class="mc-topnav__sub" id="mc-subnav" aria-label="子页签" hidden></nav>
+
+  <!-- ───────────────────────────── 主区：16 个页面 ──────────────────────── -->
   <main class="mc-main" id="mc-main">
 
-    <section class="mc-page on" id="page-overview" aria-labelledby="hd-overview">
+    <section class="mc-page on" id="mc-page-overview" aria-labelledby="hd-overview">
       <div class="mc-page__hd">
         <h2 id="hd-overview">总览</h2>
         <span class="mc-sub">OVERVIEW · TALOS-II 轨道交易所</span>
@@ -99,7 +88,7 @@
       <div class="mc-stack" data-body="overview" id="pane-overview"></div>
     </section>
 
-    <section class="mc-page" id="page-market" aria-labelledby="hd-market">
+    <section class="mc-page" id="mc-page-market" aria-labelledby="hd-market">
       <div class="mc-page__hd">
         <h2 id="hd-market">行情</h2>
         <span class="mc-sub">MARKET · 24 支标的 · 60 档盘口</span>
@@ -112,7 +101,7 @@
       <div class="mc-stack" data-body="market" id="pane-market"></div>
     </section>
 
-    <section class="mc-page" id="page-trade" aria-labelledby="hd-trade">
+    <section class="mc-page" id="mc-page-trade" aria-labelledby="hd-trade">
       <div class="mc-page__hd">
         <h2 id="hd-trade">交易台</h2>
         <span class="mc-sub">DESK-01 · 市价 / 限价 · T+0</span>
@@ -125,7 +114,7 @@
       <div class="mc-stack" data-body="trade" id="pane-trade"></div>
     </section>
 
-    <section class="mc-page" id="page-positions" aria-labelledby="hd-positions">
+    <section class="mc-page" id="mc-page-positions" aria-labelledby="hd-positions">
       <div class="mc-page__hd">
         <h2 id="hd-positions">持仓</h2>
         <span class="mc-sub">POSITIONS · 逐笔盯市</span>
@@ -137,7 +126,7 @@
       <div class="mc-stack" data-body="positions" id="pane-positions"></div>
     </section>
 
-    <section class="mc-page" id="page-risk" aria-labelledby="hd-risk">
+    <section class="mc-page" id="mc-page-risk" aria-labelledby="hd-risk">
       <div class="mc-page__hd">
         <h2 id="hd-risk">风控</h2>
         <span class="mc-sub">RISK · 维持线 4% · 追保 6h / 强平 3h</span>
@@ -149,7 +138,7 @@
       <div class="mc-stack" data-body="risk" id="pane-risk"></div>
     </section>
 
-    <section class="mc-page" id="page-bank" aria-labelledby="hd-bank">
+    <section class="mc-page" id="mc-page-bank" aria-labelledby="hd-bank">
       <div class="mc-page__hd">
         <h2 id="hd-bank">银行</h2>
         <span class="mc-sub">BANK · 存款 / 信用 / 资本充足</span>
@@ -161,7 +150,7 @@
       <div class="mc-stack" data-body="bank" id="pane-bank"></div>
     </section>
 
-    <section class="mc-page" id="page-insurance" aria-labelledby="hd-insurance">
+    <section class="mc-page" id="mc-page-insurance" aria-labelledby="hd-insurance">
       <div class="mc-page__hd">
         <h2 id="hd-insurance">保险</h2>
         <span class="mc-sub">INSURANCE · 8 类保单 · 未投保冲击 −15 健康</span>
@@ -173,7 +162,7 @@
       <div class="mc-stack" data-body="insurance" id="pane-insurance"></div>
     </section>
 
-    <section class="mc-page" id="page-supply" aria-labelledby="hd-supply">
+    <section class="mc-page" id="mc-page-supply" aria-labelledby="hd-supply">
       <div class="mc-page__hd">
         <h2 id="hd-supply">供应链</h2>
         <span class="mc-sub">SUPPLY · 3 链 13 品 · 产能利用率</span>
@@ -185,10 +174,10 @@
       <div class="mc-stack" data-body="supply" id="pane-supply"></div>
     </section>
 
-    <section class="mc-page" id="page-company" aria-labelledby="hd-company">
+    <section class="mc-page" id="mc-page-company" aria-labelledby="hd-company">
       <div class="mc-page__hd">
         <h2 id="hd-company">公司</h2>
-        <span class="mc-sub">COMPANIES · 12 家上市 · 财报 / 股息</span>
+        <span class="mc-sub">COMPANY · 12 家上市 · 行情 / 财务 / 快捷入口</span>
         <span class="mc-spacer"></span>
         <div class="mc-page__acts">
           <button class="mc-btn mc-btn--sm" type="button" data-act="refresh">刷新</button>
@@ -197,10 +186,46 @@
       <div class="mc-stack" data-body="company" id="pane-company"></div>
     </section>
 
-    <section class="mc-page" id="page-news" aria-labelledby="hd-news">
+    <section class="mc-page" id="mc-page-company-ledger" aria-labelledby="hd-company-ledger">
       <div class="mc-page__hd">
-        <h2 id="hd-news">消息</h2>
-        <span class="mc-sub">NEWS · 事件驱动 · 情绪衰减 20%/日</span>
+        <h2 id="hd-company-ledger">公司账本</h2>
+        <span class="mc-sub">LEDGER · 季度报表 / 分红 / 回购 / 增发</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="refresh">刷新</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="company-ledger" id="pane-company-ledger"></div>
+    </section>
+
+    <section class="mc-page" id="mc-page-company-equity" aria-labelledby="hd-company-equity">
+      <div class="mc-page__hd">
+        <h2 id="hd-company-equity">股权与董事会</h2>
+        <span class="mc-sub">EQUITY · 持股 / 5 席 / 要约收购 / 代理权 / 提案</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="refresh">刷新</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="company-equity" id="pane-company-equity"></div>
+    </section>
+
+    <section class="mc-page" id="mc-page-operations" aria-labelledby="hd-operations">
+      <div class="mc-page__hd">
+        <h2 id="hd-operations">运营设施</h2>
+        <span class="mc-sub">OPERATIONS · 6 类设施 · 日净收入 / 升级 / 出售</span>
+        <span class="mc-spacer"></span>
+        <div class="mc-page__acts">
+          <button class="mc-btn mc-btn--sm" type="button" data-act="refresh">刷新</button>
+        </div>
+      </div>
+      <div class="mc-stack" data-body="operations" id="pane-operations"></div>
+    </section>
+
+    <section class="mc-page" id="mc-page-news" aria-labelledby="hd-news">
+      <div class="mc-page__hd">
+        <h2 id="hd-news">新闻中心</h2>
+        <span class="mc-sub">NEWS · 搜索 / 类别 / 公司筛选 · 未读追踪</span>
         <span class="mc-spacer"></span>
         <div class="mc-page__acts">
           <button class="mc-btn mc-btn--sm" type="button" data-act="readall">全部已读</button>
@@ -210,7 +235,7 @@
       <div class="mc-stack" data-body="news" id="pane-news"></div>
     </section>
 
-    <section class="mc-page" id="page-journal" aria-labelledby="hd-journal">
+    <section class="mc-page" id="mc-page-journal" aria-labelledby="hd-journal">
       <div class="mc-page__hd">
         <h2 id="hd-journal">日志</h2>
         <span class="mc-sub">JOURNAL · 唯一写入通道 MC.events.push</span>
@@ -222,7 +247,7 @@
       <div class="mc-stack" data-body="journal" id="pane-journal"></div>
     </section>
 
-    <section class="mc-page" id="page-rank" aria-labelledby="hd-rank">
+    <section class="mc-page" id="mc-page-rank" aria-labelledby="hd-rank">
       <div class="mc-page__hd">
         <h2 id="hd-rank">评级</h2>
         <span class="mc-sub">RATING · 7 档声誉 · 净值 35% / 收益 25% / 回撤 25% / 胜率 15%</span>
@@ -234,10 +259,10 @@
       <div class="mc-stack" data-body="rank" id="pane-rank"></div>
     </section>
 
-    <section class="mc-page" id="page-settings" aria-labelledby="hd-settings">
+    <section class="mc-page" id="mc-page-settings" aria-labelledby="hd-settings">
       <div class="mc-page__hd">
         <h2 id="hd-settings">设置</h2>
-        <span class="mc-sub">SETTINGS · 0.1.0-EXP</span>
+        <span class="mc-sub">SETTINGS · 0.3.0</span>
         <span class="mc-spacer"></span>
         <div class="mc-page__acts">
           <button class="mc-btn mc-btn--sm" type="button" data-act="opensettings">快捷弹窗</button>
@@ -250,6 +275,9 @@
   </main>
 </div>
 
+<!-- 开平仓金条闪入 -->
+<div class="mc-trade-flash" id="mc-trade-flash" aria-hidden="true"></div>
+
 <!-- ══════════════════════════════════════════════════════════════════════
      遮罩层：设置弹窗 / 消息中心 / 存档袖 / 通用确认框
      ══════════════════════════════════════════════════════════════════════ -->
@@ -259,7 +287,7 @@
   <div class="mc-dialog mc-dialog--wide" id="dlg-settings" hidden>
     <div class="mc-dialog__hd">
       <b>终端设置</b>
-      <span class="mc-tag mc-tag--steel" id="dlg-ver">0.1.0-EXP</span>
+      <span class="mc-tag mc-tag--steel" id="dlg-ver">0.3.0</span>
       <span class="mc-spacer"></span>
       <button class="mc-dialog__x" type="button" data-act="close" aria-label="关闭">×</button>
     </div>
@@ -270,6 +298,7 @@
           <label class="mc-switch"><input type="checkbox" data-set="autosave"><span>每 5 日自动存档</span></label>
           <label class="mc-switch"><input type="checkbox" data-set="confirmOrder"><span>下单前二次确认</span></label>
           <label class="mc-switch"><input type="checkbox" data-set="soundOn"><span>回合提示音</span></label>
+          <label class="mc-switch"><input type="checkbox" id="set-theme"><span>亮色主题（浅色界面）</span></label>
           <div class="mc-field">
             <label class="mc-field__l" for="set-lev">默认杠杆</label>
             <select class="mc-select" id="set-lev" data-set="defaultLeverage">
