@@ -1,5 +1,5 @@
 /* ============================================================
- * MARGIN CALL · TALOS — v0.3.0 — Electron 主进程
+ * MARGIN CALL · TALOS — v0.4.0 — Electron 主进程
  *
  * 与 Baker Terminal 的桌面壳同构（同一套「本地静态服务器 + BrowserWindow」
  * 结构，因为它的存档稳定性已被 Baker 19.19 实测过），但完全独立：
@@ -28,7 +28,7 @@ const path = require('path');
 const APP_NAME = 'TalosMarginCall';           // userData 目录名（%APPDATA%\TalosMarginCall）
 const APP_TITLE = 'MARGIN CALL · TALOS';
 const APP_ID = 'com.meridian.talos';          // 必须与 package.json build.appId 一致
-const APP_VER = '0.3.0';                      // 展示/发布版本（存档命名空间仍是 0.1.0-exp，见 app/js/engine.js）
+const APP_VER = '0.4.0';                      // 展示/发布版本（存档命名空间仍是 0.1.0-exp，见 app/js/engine.js）
 
 /* 固定端口段：与 Baker 的 47318-47321 错开，两个终端可同时开 */
 const PORTS = [47328, 47329, 47330, 47331];

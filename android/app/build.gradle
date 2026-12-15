@@ -10,8 +10,8 @@ android {
         applicationId "com.meridian.talos"
         minSdk 24
         targetSdk 34
-        versionCode 3001
-        versionName "0.3.0"
+        versionCode 4001
+        versionName "0.4.0"
         // 纯本地 WebView 应用：不含任何原生 ABI 库，单一 APK 通吃所有设备
         ndk { abiFilters.clear() }
     }

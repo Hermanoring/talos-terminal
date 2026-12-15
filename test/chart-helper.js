@@ -23,7 +23,7 @@ function near(a, b, eps) {
 }
 
 /* ── 1. API 面 ─────────────────────────────────────────────────────────── */
-ok('API.version === v2', MCChart.version === 'v2', String(MCChart.version));
+ok('API.version === v3', MCChart.version === 'v3', String(MCChart.version));
 ok('API.candles/tickCross/pulse/bench 均为函数',
   ['candles', 'tickCross', 'pulse', 'bench'].every(function (k) { return typeof MCChart[k] === 'function'; }));
 ok('内部纯函数暴露齐全',

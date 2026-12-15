@@ -183,8 +183,9 @@
 .mc-kline-panel > canvas {
   flex: 1 1 0%;
   width: 100%;
-  height: auto;
+  height: 0;
   min-height: 0;
+  display: block;
   display: block;
 }
 .mc-chart.mc-chart--k {

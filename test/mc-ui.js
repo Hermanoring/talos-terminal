@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════════════
- * MARGIN CALL · TALOS 0.3.0 — 浏览器冒烟骨架（Edge headless + CDP）
+ * MARGIN CALL · TALOS 0.4.0 — 浏览器冒烟骨架（Edge headless + CDP）
  * 用法：node test/mc-ui.js [--keep]
  *        --keep   跑完不清理 Edge / 静态服务器 / 临时 profile（排障用）
  * 退出码：0 = ALL OK n checks
@@ -599,7 +599,7 @@ const E_OVERLAY = `(function(){
         state ? ('cash=' + state.cashType + ' day=' + state.day + ' instruments=' + state.inst) : 'no-state');
     }
     ok('A4 S.instruments ≥ 24（arch §6.1）', !!(state && state.inst >= 24), 'instruments=' + (state && state.inst));
-    /* 展示版本统一 0.3.0（MC.APP_VERSION / MC.CONST.APP_VERSION 优先 / 回退 0.3.0）；MC.VERSION 保持 0.1.0-exp 作存档命名空间 */
+    /* 展示版本统一 0.4.0（MC.APP_VERSION / MC.CONST.APP_VERSION 优先 / 回退 0.4.0）；MC.VERSION 保持 0.1.0-exp 作存档命名空间 */
     const verRaw = await waitTruthy(`(function(){
       var q = function (id) { var e = document.getElementById(id); return e ? String(e.textContent || '').trim() : ''; };
       var v = (window.MCUI && window.MCUI.u && typeof window.MCUI.u.version === 'function') ? String(window.MCUI.u.version()) : '';
@@ -610,14 +610,14 @@ const E_OVERLAY = `(function(){
         constApp: (window.MC && window.MC.CONST && window.MC.CONST.APP_VERSION) || '',
         mv: (window.MC && window.MC.VERSION) || ''
       };
-      if (r.v === '0.3.0' && r.rail === '0.3.0' && r.dlg === '0.3.0' && r.eng === '0.3.0' && r.setSub === 'SETTINGS · 0.3.0') return JSON.stringify(r);
+      if (r.v === '0.4.0' && r.rail === '0.4.0' && r.dlg === '0.4.0' && r.eng === '0.4.0' && r.setSub === 'SETTINGS · 0.4.0') return JSON.stringify(r);
       return null;
     })()`, 5000, 150).catch(() => null);
     const vInfo = verRaw ? JSON.parse(verRaw) : null;
-    ok('A5 展示版本统一 0.3.0（APP_VERSION 优先/回退；u.version / #mc-ver / #dlg-ver / #dlg-engine-ver / 设置页小节一致），存档命名空间 MC.VERSION 仍 0.1.0-exp',
-      !!(vInfo && vInfo.v === '0.3.0' && vInfo.rail === '0.3.0' && vInfo.dlg === '0.3.0' && vInfo.eng === '0.3.0' &&
-        vInfo.setSub === 'SETTINGS · 0.3.0' && vInfo.mv === '0.1.0-exp' && state && state.ver === '0.1.0-exp' &&
-        (!vInfo.constApp || vInfo.constApp === '0.3.0')),
+    ok('A5 展示版本统一 0.4.0（APP_VERSION 优先/回退；u.version / #mc-ver / #dlg-ver / #dlg-engine-ver / 设置页小节一致），存档命名空间 MC.VERSION 仍 0.1.0-exp',
+      !!(vInfo && vInfo.v === '0.4.0' && vInfo.rail === '0.4.0' && vInfo.dlg === '0.4.0' && vInfo.eng === '0.4.0' &&
+        vInfo.setSub === 'SETTINGS · 0.4.0' && vInfo.mv === '0.1.0-exp' && state && state.ver === '0.1.0-exp' &&
+        (!vInfo.constApp || vInfo.constApp === '0.4.0')),
       JSON.stringify(vInfo || { state: state }));
 
     /* 启动页 #mc-boot 应收起（app.js 2.2s 内 is-done） */
@@ -1975,7 +1975,7 @@ const E_OVERLAY = `(function(){
         cw:cv?cv.width:0, ch:cv?cv.height:0, tag:panel&&panel.querySelector('.mc-kline-tag--dim')?panel.querySelector('.mc-kline-tag--dim').textContent:'',
         panelTags:panel?panel.querySelectorAll('.mc-kline-tag').length:0 }; })()`);
     ok('P01 行情页 K 线使用 MCChart.candles v2（tickCross/legend/5 周期 1m 生效）',
-      !!(p0 && p0.has === true && p0.ver === 'v2' && p0.st && p0.st.tf === '1m' && p0.st.bars >= 2 && p0.cw > 0 && p0.ch > 0 &&
+      !!(p0 && p0.has === true && p0.ver === 'v3' && p0.st && p0.st.tf === '1m' && p0.st.bars >= 2 && p0.cw > 0 && p0.ch > 0 &&
         /^O /.test(String(p0.legend).trim()) && p0.panelTags >= 2), p0 ? ('ver=' + p0.ver + ' tf=' + (p0.st && p0.st.tf) + ' bars=' + (p0.st && p0.st.bars) + ' legend=' + String(p0.legend).slice(0, 30)) : '');
     ok('P02 5 周期按钮 1m/5m/15m/1h/1D 且当前 1m 高亮', !!(p0 && p0.tfs.join(',') === '1m,5m,15m,1h,1D' && p0.tfOn === '1m'), p0 ? p0.tfs.join(',') : '');
     ok('P03 scale 切换按钮（自适应/全幅）且默认 auto',

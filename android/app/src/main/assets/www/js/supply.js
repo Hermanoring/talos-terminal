@@ -280,6 +280,200 @@
     };
   };
 
+  /* ============================================================
+   * v0.3.0 · 运营设施（MC.ops）
+   * 契约：docs/v0.3-guide.md §2.4
+   * ============================================================ */
+  var OPS = {};
+  var OPS_MAX_PER_KIND = 5;
+  var OPS_MAX_TOTAL = 12;
+
+  function facDefs() { return (DATA().facilities || []); }
+  function facDef(kind) {
+    var list = facDefs();
+    for (var i = 0; i < list.length; i++) if (list[i].kind === kind || list[i].id === kind) return list[i];
+    return null;
+  }
+  function countryById(S, id) {
+    var list = (S && S.countries) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function stabilityOf(S, countryId) {
+    if (MC.company && MC.company.countryStability) return MC.company.countryStability(S, countryId);
+    var c = countryById(S, countryId);
+    if (!c) return 1;
+    var risk = (c.risk != null) ? Number(c.risk) : 30;
+    var infl = Number(c.inflation == null ? 2 : c.inflation);
+    var target = Number(c.target == null ? 2 : c.target);
+    return clamp(1.05 - risk / 200 - Math.abs(infl - target) * 0.01, 0.5, 1.05);
+  }
+
+  OPS.ensure = function (S) {
+    if (!S) return S;
+    if (!Array.isArray(S.facilities)) S.facilities = [];
+    if (!S.stats) S.stats = {};
+    if (S.stats.facilityIncome == null) S.stats.facilityIncome = 0;
+    if (!S.seq) S.seq = { news: 0, order: 0, trade: 0, journal: 0, claim: 0, loan: 0, call: 0, facility: 0 };
+    if (S.seq.facility == null) S.seq.facility = 0;
+    return S;
+  };
+  OPS.stability = stabilityOf;
+
+  OPS.kinds = function () {
+    return facDefs().map(function (d) {
+      return {
+        kind: d.kind, name: d.name, desc: d.desc || '',
+        baseCost: d.baseCost, baseUpkeep: d.baseUpkeep, baseYield: d.baseYield, maxLevel: d.maxLevel
+      };
+    });
+  };
+
+  function facIndex(S, id) {
+    var list = (S && S.facilities) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return i;
+    return -1;
+  }
+  function facView(S, f) {
+    var def = facDef(f.kind);
+    var copy = {};
+    for (var k in f) if (Object.prototype.hasOwnProperty.call(f, k)) copy[k] = f[k];
+    copy.maxLevel = def ? def.maxLevel : (f.level || 1);
+    copy.baseCost = def ? def.baseCost : 0;
+    copy.baseYield = def ? def.baseYield : 0;
+    copy.baseUpkeep = def ? def.baseUpkeep : 0;
+    copy.stability = round4(stabilityOf(S, f.countryId));
+    copy.upgradeCost = (def && (f.level || 1) < def.maxLevel) ? round2(def.baseCost * (f.level || 1)) : null;
+    copy.sellValue = round2((def ? def.baseCost : 0) * (f.level || 1) * 0.6);
+    return copy;
+  }
+
+  OPS.list = function (S) {
+    OPS.ensure(S);
+    return S.facilities.map(function (f) { return facView(S, f); });
+  };
+
+  function refreshFac(S, f, def) {
+    def = def || facDef(f.kind);
+    if (!def) return f;
+    var lvl = Number(f.level) || 1;
+    var st = stabilityOf(S, f.countryId);
+    f.incomePerDay = round2(def.baseYield * lvl * (0.85 + 0.30 * st));
+    f.upkeepPerDay = round2(def.baseUpkeep * lvl);
+    return f;
+  }
+
+  OPS.summary = function (S) {
+    OPS.ensure(S);
+    var byKind = {};
+    var defs = facDefs();
+    for (var d = 0; d < defs.length; d++) byKind[defs[d].kind] = 0;
+    var inc = 0, up = 0;
+    for (var i = 0; i < S.facilities.length; i++) {
+      var f = S.facilities[i];
+      if (!f) continue;
+      inc += Number(f.incomePerDay) || 0;
+      up += Number(f.upkeepPerDay) || 0;
+      byKind[f.kind] = (byKind[f.kind] || 0) + 1;
+    }
+    inc = round2(inc);
+    up = round2(up);
+    return {
+      count: S.facilities.length,
+      incomePerDay: inc,
+      upkeepPerDay: up,
+      netPerDay: round2(inc - up),
+      byKind: byKind
+    };
+  };
+
+  OPS.build = function (S, kind, countryId) {
+    var def = facDef(kind);
+    if (!def) return { ok: false, why: '未知设施类型' };
+    OPS.ensure(S);
+    var cid = countryId || ((S.countries && S.countries[0]) ? S.countries[0].id : null);
+    var ctry = cid ? countryById(S, cid) : null;
+    if (!ctry) return { ok: false, why: '未知国家' };
+    var sameKind = 0;
+    for (var i = 0; i < S.facilities.length; i++) if (S.facilities[i].kind === def.kind) sameKind++;
+    if (sameKind >= OPS_MAX_PER_KIND) return { ok: false, why: '该类设施已达上限' };
+    if (S.facilities.length >= OPS_MAX_TOTAL) return { ok: false, why: '设施总数已达上限' };
+    var cost = round2(def.baseCost);
+    if ((S.cash || 0) < cost - 1e-9) return { ok: false, why: '现金不足' };
+    S.cash = round2((S.cash || 0) - cost);
+    S.seq.facility = (S.seq.facility || 0) + 1;
+    var lvl = 1;
+    var fac = {
+      id: 'fac' + S.seq.facility,
+      kind: def.kind,
+      name: def.name,
+      countryId: cid,
+      level: lvl,
+      builtDay: (S.clock && S.clock.day) || 0,
+      incomePerDay: 0,
+      upkeepPerDay: 0
+    };
+    refreshFac(S, fac, def);
+    S.facilities.push(fac);
+    if (MC.events) MC.events.log(S, 'ops', 'info', '建成 ' + def.name + '（' + ctry.name + '）：花费 ' + cost + '，日净收入 ' + round2(fac.incomePerDay - fac.upkeepPerDay), -cost, { refId: fac.id });
+    return { ok: true, why: null, id: fac.id, facility: fac, cost: cost, cash: S.cash };
+  };
+
+  OPS.upgrade = function (S, id) {
+    OPS.ensure(S);
+    var idx = facIndex(S, id);
+    if (idx < 0) return { ok: false, why: '设施不存在' };
+    var f = S.facilities[idx];
+    var def = facDef(f.kind);
+    if (!def) return { ok: false, why: '未知设施类型' };
+    var lvl = Number(f.level) || 1;
+    if (lvl >= def.maxLevel) return { ok: false, why: '设施已达最高等级' };
+    var cost = round2(def.baseCost * lvl);
+    if ((S.cash || 0) < cost - 1e-9) return { ok: false, why: '现金不足' };
+    S.cash = round2((S.cash || 0) - cost);
+    f.level = lvl + 1;
+    refreshFac(S, f, def);
+    if (MC.events) MC.events.log(S, 'ops', 'info', '升级 ' + f.name + ' 至 Lv.' + f.level + '：花费 ' + cost + '，日净收入 ' + round2(f.incomePerDay - f.upkeepPerDay), -cost, { refId: f.id });
+    return { ok: true, why: null, id: f.id, facility: f, cost: cost, cash: S.cash };
+  };
+
+  OPS.sell = function (S, id) {
+    OPS.ensure(S);
+    var idx = facIndex(S, id);
+    if (idx < 0) return { ok: false, why: '设施不存在' };
+    var f = S.facilities[idx];
+    var def = facDef(f.kind);
+    var refund = round2((def ? def.baseCost : 0) * (Number(f.level) || 1) * 0.6);
+    S.cash = round2((S.cash || 0) + refund);
+    S.facilities.splice(idx, 1);
+    if (MC.events) MC.events.log(S, 'ops', 'info', '出售 ' + f.name + '：返还 ' + refund, refund, { refId: f.id });
+    return { ok: true, why: null, id: id, refund: refund, cash: S.cash };
+  };
+
+  /* 每日结算：写回每设施 incomePerDay/upkeepPerDay，现金 += income - upkeep，累计 stats.facilityIncome */
+  OPS.tick = function (S) {
+    OPS.ensure(S);
+    if (!S.facilities.length) return { income: 0, upkeep: 0, net: 0, count: 0 };
+    var inc = 0, up = 0;
+    for (var i = 0; i < S.facilities.length; i++) {
+      var f = S.facilities[i];
+      if (!f) continue;
+      refreshFac(S, f);
+      inc += f.incomePerDay;
+      up += f.upkeepPerDay;
+    }
+    inc = round2(inc);
+    up = round2(up);
+    var net = round2(inc - up);
+    S.cash = round2((S.cash || 0) + net);
+    S.stats.facilityIncome = round2((S.stats.facilityIncome || 0) + net);
+    if (MC.events) {
+      MC.events.log(S, 'ops', net >= 0 ? 'info' : 'warn', '设施日结：收入 ' + inc + '，维护 ' + up + '，净 ' + net + '（' + S.facilities.length + ' 处）', net, {});
+    }
+    return { income: inc, upkeep: up, net: net, count: S.facilities.length };
+  };
+
+  root.MC.ops = OPS;
   root.MC.supply = NS;
   if (typeof module !== 'undefined' && module.exports) module.exports = NS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

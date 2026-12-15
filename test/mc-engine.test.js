@@ -571,9 +571,9 @@ group('L. 综合与日循环');
 /* ==================== M. 契约补丁（qa 反馈） ==================== */
 group('M. 契约补丁');
 (function m() {
-  ok(MC.CONST.APP_VERSION === '0.3.0', 'M1 CONST.APP_VERSION=0.3.0（v0.3.0 版本升级等价替换）', String(MC.CONST.APP_VERSION));
+  ok(MC.CONST.APP_VERSION === '0.4.0', 'M1 CONST.APP_VERSION=0.4.0（v0.4.0 版本升级等价替换）', String(MC.CONST.APP_VERSION));
   ok(MC.VERSION === '0.1.0-exp' && MC.CONST.VERSION === MC.VERSION, 'M2 MC.VERSION 别名同源（存档命名空间仍 0.1.0-exp）', MC.VERSION + '/' + MC.CONST.VERSION);
-  ok(MC.APP_VERSION === '0.3.0' && MC.CONST.APP_VERSION === '0.3.0' && MC.VERSION === '0.1.0-exp', 'M2b MC.APP_VERSION=0.3.0 且 CONST.VERSION/VERSION 保持 0.1.0-exp（存档空间不变；v0.3.0 版本升级等价替换）', MC.APP_VERSION + '/' + MC.VERSION);
+  ok(MC.APP_VERSION === '0.4.0' && MC.CONST.APP_VERSION === '0.4.0' && MC.VERSION === '0.1.0-exp', 'M2b MC.APP_VERSION=0.4.0 且 CONST.VERSION/VERSION 保持 0.1.0-exp（存档空间不变；v0.3.0 版本升级等价替换）', MC.APP_VERSION + '/' + MC.VERSION);
 
   var S = fresh(11);
   var idx = MC.market.find(S, 'TLX.IDX');

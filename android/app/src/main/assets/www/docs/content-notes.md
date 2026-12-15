@@ -350,3 +350,88 @@ ELECTRON_RUN_AS_NODE=1 "D:\DSH\DeepSeek Harness.exe" <校验脚本>             
 - 命名建议：期权 `TLX.<underlying>.<YYMMDD>.<strike><C|P>`；期货 `TLX.<underlying>.<YYMMDD>F`；互换 `TLX.IRS.<tenor>`；ETF `TLX.ETF.<code>`；基金 `fund.<code>`；暗池 `dp.<code>`；波动率指数 `vix.<code>`。
 - 待冻结（写入 v0.2.1 guide 后再改码）：各表条数与配额、期权档距/到期规则、ETF 是否进 LOB、互换 SA-CCR 具体公式、VIX 是否可交易、新增页面与 rail 项（保持 ≤16）、新增测试 ≥60 条。
 - 本轮不改 `data.js` 中任何与衍生品相关的表；`MCData` 仅新增 `micro` 与上述 v0.2.0 字段。
+
+---
+
+## v0.3 数据契约（v0.3.0）
+
+> 契约来源：`docs/v0.3-guide.md` §1.1 / §2.2 / §2.3 / §2.4 / §2.5；源码依据见 `docs/mc-company-research.md`。
+
+### 1. 新增字段
+
+**`MCData.facilities[]`（6 条，顺序固定）**
+
+| kind | name | baseCost | baseUpkeep | baseYield | maxLevel |
+|---|---|---:|---:|---:|---:|
+| mine | 矿场 | 60000 | 900 | 2200 | 5 |
+| refinery | 精炼厂 | 90000 | 1400 | 3200 | 5 |
+| logistics | 物流枢纽 | 45000 | 700 | 1500 | 5 |
+| datacenter | 数据清算中心 | 120000 | 2200 | 4600 | 5 |
+| desk | 交易席位 | 70000 | 1100 | 2600 | 5 |
+| warehouse | 仓储中心 | 35000 | 500 | 1100 | 5 |
+
+- 每条字段：`kind, name, desc, baseCost, baseUpkeep, baseYield, maxLevel`；`desc` 为中文风味文案。
+- 数值为 guide §1.1 冻结值，`maxLevel` 全部为 5。与 guide §2.4 的对应：`income = baseYield × level × (0.85 + 0.30 × countryStability)`、`upkeep = baseUpkeep × level`、`upgradeCost = baseCost × level`、`sellRefund = baseCost × level × 0.6`（每类上限 5 座、总数 12 座）。
+
+**`MCData.companyFin`（默认参数对象）**
+
+| 字段 | 值 |
+|---|---|
+| shares | 1000000 |
+| revenueBase | 90000 |
+| costRatio | 0.62 |
+| taxRate | 0.21 |
+| payoutRatio | 0.30 |
+| boardSeats | 5 |
+| quarterDays | 90 |
+| seatThresholds | [0.05, 0.15, 0.30] |
+| controlThreshold | 0.50 |
+
+**`companies[i]` 新增字段（12 家全部补齐）**
+
+| 字段 | 说明 |
+|---|---|
+| `ticker` | 与既有 `sym` 相同，如 `TLX.NEU`；与 `instruments[]` 中 `kind:'stock'` 的 `sym` 精确对应 |
+| `instrumentId` | 对应股票 instrument id（`ins.neu` 等），guide §2.2 允许 engine 用 `ticker/instrumentId` 映射；属额外交付字段 |
+| `revenueBase` | 40000–220000，按公司 `revenue` 体量分档（详见 `mc-company-research.md` §6.1） |
+| `costRatio` | 0.55–0.72，按公司 `margin` 反比映射 |
+
+- `shares` 与 `ceo` 为**既有字段**，本轮沿用不改（12 家公司原本已有 `shares` 与 `ceo`）；公司级 `shares` 为 300,000,000–1,600,000,000，**不使用** `companyFin.shares = 1,000,000` 覆盖。`companyFin.shares` 仅是缺省兜底值。
+- 每家 `ticker` / `instrumentId` / `sym` / `companyId` 已 1:1 核对（`instruments` 中 12 只 `TLX.*` 股票全部匹配），无留空。
+
+**`events[i].newsCat`**
+
+- 取值范围 `macro | company | rumor | market | regulatory | world`。61 条事件全部有值。
+- 落地方式：`data.js` 定义 `NEWS_CAT_BY_KIND`（macro→macro、company→company、rumor→rumor、market→market、regulation→regulatory、supply→world），在组装 `MCData` 之前执行 `events.forEach(...)` 写入 `ev.newsCat`，再统一 `deepFreeze`。
+- 因此**源文件中仍保持每条事件 12 行的固定版式，不逐条插入 `newsCat` 字面量**；运行时经由 `MCData.events[i].newsCat` 读取（已冻结、不可改）。kind×newsCat 分布：macro 16、company 21、rumor 6、market 6、regulation 6、supply 6，合计 61。
+
+### 2. 计数（未变）
+
+| 表 | 计数 |
+|---|---:|
+| `instruments` | 24 |
+| `events` | 61 |
+| `companies` | 12 |
+| `countries` | 5 |
+| `facilities`（新增） | 6 |
+| `companyFin`（新增对象） | 1 |
+| 事件带 `newsCat` | 61 / 61 |
+
+### 3. 注意事项
+
+- 兼容性：`MCData` 保留 `deepFreeze(MCData)`、`window.MCData` 与 `module.exports = MCData`；未删除任何既有字段；未改产品文件之外的文件。
+- `data.js` 编辑后为 1366 行 / 81,261 字节，UTF-8 无 BOM、LF（探针已校验）。`events` 定义处注释仍写“60 条”，属历史注释，实际计数 61 条，未改动注释。
+- `newsCat` 的注入发生在 `deepFreeze` 之前；不要在下游再给 `MCData.events[i]` 赋值（已冻结会抛错）。如需新增类别，应扩展 `NEWS_CAT_BY_KIND` 后重新加载。
+- facility 文案仅作展示，数值以本表为准；engine/UI 应读取 `MCData.facilities`，不要硬编码常量。
+
+### 4. 验证记录（原文摘要）
+
+- `node --check app/js/data.js` → 退出码 0。
+- `node test/_content_v03.js` → 20 条 `PASS`，末行 `PROBE OK: 0 FAIL`，退出码 0。
+- `node test/mc-engine.test.js` → 输出 `[perf] 1440 tick: run1=178ms run2=162ms best=162ms`，结尾 `PASS 294 / FAIL 0`、`ALL OK`，退出码 0（engine 由并行成员修改，此结果为本轮当时实际运行值）。
+
+### 5. 与 guide 的偏差 / 未决项
+
+- 无功能性偏差；`companies[i].instrumentId` 是 guide §2.2 提及但 §1.1 未列为必填的补充字段（便于 engine 直接查表）。
+- `newsCat` 采用运行时按 `kind` 映射落地而非源文件字面量；如果下游（如静态文本检查）要求源文件中每条 event 必须字面出现 `newsCat`，需要另行改造，目前按 guide“可补 / 缺省按 kind 推断”的契约口径实现。
+- 未决：无。

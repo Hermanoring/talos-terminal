@@ -79,11 +79,11 @@
     INS_CLAIM_COOLDOWN_DAYS: 30
   };
   /* 版本口径：VERSION 是存档命名空间（保持 0.1.0-exp，避免旧存档 E_VERSION）；
-   * APP_VERSION 是应用/发布版本（v0.3.0）。二者语义分离，禁止分叉 VERSION。 */
-  CONST.APP_VERSION = '0.3.0';
+   * APP_VERSION 是应用/发布版本（v0.4.0）。二者语义分离，禁止分叉 VERSION。 */
+  CONST.APP_VERSION = '0.4.0';
   MC.CONST = CONST;
   MC.VERSION = VERSION;
-  MC.APP_VERSION = '0.3.0';
+  MC.APP_VERSION = '0.4.0';
   try { Object.freeze(CONST); } catch (e0) { /* 老引擎忽略 */ }
 
   function C() { return MC.CONST || CONST; }

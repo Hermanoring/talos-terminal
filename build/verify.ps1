@@ -5,17 +5,17 @@
 #        （-SkipSmoke 跳过起窗冒烟，-Apk <path> 指定别的包）
 #
 #  检查链（任一失败 -> exit 1）：
-#    A. release\ 三个产物齐全，SHA256-0.3.0.txt 逐行核对（hash + 字节数 + 名字）
+#    A. release\ 三个产物齐全，SHA256-0.4.0.txt 逐行核对（hash + 字节数 + 名字）
 #    B. APK：zip 里 assets\www\index.html 含 MARGIN CALL / TALOS、mc-topnav 10 组 data-nav、16 个 #mc-page-* 页面、
-#       16 个脚本（含 chart.js）、展示版本 0.3.0、docs/*.md ≥ 13（含 v0.3-guide.md）；index.html SHA256 与 qa-report.md 尺寸和源文件一致
-#    C. APK：aapt2 dump badging -> package com.meridian.talos / versionCode 3001 / versionName 0.3.0 / label
+#       17 个脚本（含 kline-engine.js/chart.js）、展示版本 0.4.0、docs/*.md ≥ 14（含 v0.3-guide.md/v0.4-kline-v3.md）；index.html SHA256 与 qa-report.md 尺寸和源文件一致
+#    C. APK：aapt2 dump badging -> package com.meridian.talos / versionCode 4001 / versionName 0.4.0 / label
 #    D. APK：不含 INTERNET 权限（零权限口径）
 #    E. 桌面：win-unpacked\resources\app.asar 通过 asar-check.js；index.html SHA256 与 app\ 源、APK 三处一致；
-#       qa-report.md 与源 docs 同尺寸（docs ≥ 13）；app/package.json version 0.3.0
-#    F. 桌面：Portable 真起窗一次（TALOS_SMOKE=1），标题/品牌/#mc-topnav 10 组/16 个 #mc-page-* 页面/16 脚本/展示版本 0.3.0/无 JS 错误
+#       qa-report.md 与源 docs 同尺寸（docs ≥ 13）；app/package.json version 0.4.0
+#    F. 桌面：Portable 真起窗一次（TALOS_SMOKE=1），标题/品牌/#mc-topnav 10 组/16 个 #mc-page-* 页面/17 脚本/展示版本 0.4.0/无 JS 错误
 #    G. 产物里没有 sw.js / serviceWorker 残留
 #
-#  版本口径（2026-12-15）：展示版本 0.3.0；存档命名空间仍 0.1.0-exp（MC.VERSION），不改存档键前缀。
+#  版本口径（2026-12-15）：展示版本 0.4.0；存档命名空间仍 0.1.0-exp（MC.VERSION），不改存档键前缀。
 # ============================================================================
 [CmdletBinding()]
 param(
@@ -26,7 +26,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$VER      = '0.3.0'
+$VER      = '0.4.0'
 $Root     = 'D:\EndfieldMC'
 $RelDir   = Join-Path $Root 'release'
 $BuildDir = Join-Path $Root 'build'
@@ -98,11 +98,12 @@ if (Test-Path $ApkPath) {
   try {
     $names = @($zip.Entries | ForEach-Object { $_.FullName })
     $need = @('assets/www/index.html', 'assets/www/js/app.js', 'assets/www/js/engine.js',
-              'assets/www/js/chart.js', 'assets/www/css/mc-theme.css', 'assets/www/assets/splash.svg')
+              'assets/www/js/kline-engine.js', 'assets/www/js/chart.js', 'assets/www/css/mc-theme.css', 'assets/www/assets/splash.svg')
     foreach ($n in $need) { Check 'B' ("zip: " + $n) ($names -contains $n) '' }
     $docs = @($names | Where-Object { $_ -match '^assets/www/docs/.+\.md$' })
     Check 'B' 'zip: assets/www/docs/*.md ≥ 13' ($docs.Count -ge 13) ($docs.Count.ToString() + ' 个')
     Check 'B' 'zip: assets/www/docs/v0.3-guide.md 存在' ($names -contains 'assets/www/docs/v0.3-guide.md') ''
+    Check 'B' 'zip: assets/www/docs/v0.4-kline-v3.md 存在' ($names -contains 'assets/www/docs/v0.4-kline-v3.md') ''
 
     $entry = $zip.Entries | Where-Object { $_.FullName -eq 'assets/www/index.html' } | Select-Object -First 1
     $sr = New-Object IO.StreamReader($entry.Open())
@@ -115,8 +116,8 @@ if (Test-Path $ApkPath) {
     $pages = ([regex]::Matches($html, 'id="mc-page-[a-z0-9-]+"')).Count
     Check 'B' '16 个 #mc-page-* 页面' ($pages -eq 16) ("$pages 个")
     $scripts = ([regex]::Matches($html, '<script[^>]+src=')).Count
-    Check 'B' '16 个脚本标签' ($scripts -eq 16) ("$scripts 个")
-    Check 'B' 'index.html 展示版本 0.3.0' ($html -match 'id="mc-ver"[^>]*>0\.3\.0<') ''
+    Check 'B' '17 个脚本标签' ($scripts -eq 17) ("$scripts 个")
+    Check 'B' 'index.html 展示版本 0.4.0' ($html -match 'id="mc-ver"[^>]*>0\.4\.0<') ''
 
     # 载荷同一性：APK 内 index.html SHA256 与 app\ 源一致；docs/qa-report.md 与源 docs 同尺寸
     $sha = [Security.Cryptography.SHA256]::Create()
@@ -141,8 +142,8 @@ if ((Test-Path $ApkPath) -and (Test-Path $aapt2)) {
   Set-Content -LiteralPath (Join-Path $LogDir 'apk-badging-verify.txt') -Value $badging -Encoding UTF8
   $pkg = ($badging -split "`n" | Where-Object { $_ -match '^package:' } | Select-Object -First 1)
   Check 'C' 'package com.meridian.talos' ($pkg -match 'com\.meridian\.talos') $pkg.Trim()
-  Check 'C' "versionCode 3001"           ($pkg -match "versionCode='3001'") ''
-  Check 'C' "versionName 0.3.0"          ($pkg -match "versionName='0\.3\.0'") ''
+  Check 'C' "versionCode 4001"           ($pkg -match "versionCode='4001'") ''
+  Check 'C' "versionName 0.4.0"          ($pkg -match "versionName='0\.4\.0'") ''
   $lbl = ($badging -split "`n" | Where-Object { $_ -match '^application-label' } | Select-Object -First 1)
   Check 'C' 'label 含 MARGIN CALL · TALOS' ($lbl -match 'MARGIN CALL' -and $lbl -match 'TALOS') $lbl.Trim()
   Check 'C' 'targetSdk 34'  ($badging -match "targetSdkVersion:'34'") ''
@@ -172,7 +173,7 @@ if (Test-Path $AsarPath) {
     Check 'E' 'asar index.html SHA256 与 app\ 源一致' ($s.indexSha256 -eq $srcIndexSha) "$($s.indexSha256)"
     Check 'E' 'asar 与 APK index.html SHA256 一致' ($apkIndexSha -and $s.indexSha256 -eq $apkIndexSha) "$($s.indexSha256)"
     Check 'E' 'asar docs ≥ 13 且 qa-report.md 与源同尺寸' ($s.docs -ge 13 -and $s.qaReportBytes -eq $srcQaBytes) ("docs=$($s.docs), qa-report=$($s.qaReportBytes) bytes")
-    Check 'E' 'asar package.json version 0.3.0' ($s.version -eq '0.3.0') "$($s.version)"
+    Check 'E' 'asar package.json version 0.4.0' ($s.version -eq '0.4.0') "$($s.version)"
   }
 } else { Check 'E' 'app.asar 存在' $false $AsarPath }
 
@@ -229,11 +230,11 @@ if (-not $SkipSmoke) {
       Check 'F' 'topnav 10 组'                   ($pr.topnavCount -eq 10) ("$($pr.topnavCount) 组: " + ($pr.navItems -join ','))
       Check 'F' '16 个 #mc-page-* 页面'          ($pr.pageIdCount -eq 16 -and $pr.pageCount -eq 16) ("pageId=$($pr.pageIdCount), page=$($pr.pageCount)")
       Check 'F' '默认页有 .on'                   ($pr.pageOn -eq 1) ("on=$($pr.pageOn)")
-      Check 'F' '16 个脚本已注册'                ($pr.scriptCount -eq 16) ("$($pr.scriptCount) 个")
+      Check 'F' '17 个脚本已注册'                ($pr.scriptCount -eq 17) ("$($pr.scriptCount) 个")
       Check 'F' '引擎跑起来（day ≥ 1）'          ([int]$pr.day -ge 1) ("day=$($pr.day)")
-      Check 'F' '展示版本 0.3.0'                 ($sm.appVersion -eq '0.3.0') $sm.appVersion
-      Check 'F' 'runtime 展示版本 0.3.0'         ($pr.appVersion -match '0\.3\.0') $pr.appVersion
-      Check 'F' 'UI 版本号显示 0.3.0'            ($pr.verText -eq '0.3.0') "$($pr.verText)"
+      Check 'F' '展示版本 0.4.0'                 ($sm.appVersion -eq '0.4.0') $sm.appVersion
+      Check 'F' 'runtime 展示版本 0.4.0'         ($pr.appVersion -match '0\.4\.0') $pr.appVersion
+      Check 'F' 'UI 版本号显示 0.4.0'            ($pr.verText -eq '0.4.0') "$($pr.verText)"
       Check 'F' '存档命名空间仍 0.1.0-exp'       ($pr.saveVersion -eq '0.1.0-exp') $pr.saveVersion
       Check 'F' 'splash 已收起'                  (-not $pr.splashVisible) ("splashVisible=$($pr.splashVisible)")
       Check 'F' '有 canvas 图表'                 ($pr.canvasCount -ge 1) ("$($pr.canvasCount) 个")

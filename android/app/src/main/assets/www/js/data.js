@@ -290,6 +290,7 @@
     {
       id: 'cmp_neu', name: '北陆联合', sym: 'TLX.NEU', countryId: 'CON', sector: 'industrial',
       ceo: '纪尧姆·巴斯托', rating: 'AA+', price: 41.20, shares: 900000000,
+      ticker: 'TLX.NEU', instrumentId: 'ins.neu', revenueBase: 205000, costRatio: 0.66,
       revenue: 26400000000, netIncome: 2780000000, equity: 22500000000,
       eps: 3.09, pe: 13.34, margin: 0.105, marketCap: 37080000000,
       dividend: { amount: 1.30, yieldPct: 3.16, payoutRatio: 0.42, exDay: 46 },
@@ -299,6 +300,7 @@
     {
       id: 'cmp_hbc', name: '瀚海重工', sym: 'TLX.HBC', countryId: 'CON', sector: 'industrial',
       ceo: '沈砚舟', rating: 'A', price: 18.60, shares: 520000000,
+      ticker: 'TLX.HBC', instrumentId: 'ins.hbc', revenueBase: 95000, costRatio: 0.68,
       revenue: 9100000000, netIncome: 830000000, equity: 6100000000,
       eps: 1.60, pe: 11.65, margin: 0.091, marketCap: 9672000000,
       dividend: { amount: 0.55, yieldPct: 2.96, payoutRatio: 0.34, exDay: 88 },
@@ -308,6 +310,7 @@
     {
       id: 'cmp_tbk', name: '泰伯克能源', sym: 'TLX.TBK', countryId: 'TKR', sector: 'energy',
       ceo: '伊莲娜·科瓦', rating: 'AA', price: 76.40, shares: 640000000,
+      ticker: 'TLX.TBK', instrumentId: 'ins.tbk', revenueBase: 180000, costRatio: 0.62,
       revenue: 21000000000, netIncome: 3100000000, equity: 26400000000,
       eps: 4.84, pe: 15.77, margin: 0.148, marketCap: 48896000000,
       dividend: { amount: 1.90, yieldPct: 2.49, payoutRatio: 0.39, exDay: 63 },
@@ -317,6 +320,7 @@
     {
       id: 'cmp_ars', name: '弧光半导体', sym: 'TLX.ARS', countryId: 'NRV', sector: 'tech',
       ceo: '林知微', rating: 'AAA', price: 214.50, shares: 300000000,
+      ticker: 'TLX.ARS', instrumentId: 'ins.ars', revenueBase: 160000, costRatio: 0.55,
       revenue: 14200000000, netIncome: 3600000000, equity: 38000000000,
       eps: 12.00, pe: 17.88, margin: 0.254, marketCap: 64350000000,
       dividend: { amount: 0, yieldPct: 0, payoutRatio: 0, exDay: 0 },
@@ -326,6 +330,7 @@
     {
       id: 'cmp_mrc', name: '墨丘利商贸', sym: 'TLX.MRC', countryId: 'VLT', sector: 'consumer',
       ceo: '阿尔芒·德雷', rating: 'BBB+', price: 33.80, shares: 410000000,
+      ticker: 'TLX.MRC', instrumentId: 'ins.mrc', revenueBase: 220000, costRatio: 0.72,
       revenue: 30500000000, netIncome: 920000000, equity: 7200000000,
       eps: 2.24, pe: 15.06, margin: 0.030, marketCap: 13858000000,
       dividend: { amount: 0.90, yieldPct: 2.66, payoutRatio: 0.40, exDay: 120 },
@@ -335,6 +340,7 @@
     {
       id: 'cmp_rtl', name: '星环零售', sym: 'TLX.RTL', countryId: 'ERP', sector: 'consumer',
       ceo: '玛尔塔·辛格', rating: 'BBB', price: 12.40, shares: 780000000,
+      ticker: 'TLX.RTL', instrumentId: 'ins.rtl', revenueBase: 150000, costRatio: 0.72,
       revenue: 17600000000, netIncome: 420000000, equity: 4900000000,
       eps: 0.54, pe: 23.03, margin: 0.024, marketCap: 9672000000,
       dividend: { amount: 0.18, yieldPct: 1.45, payoutRatio: 0.33, exDay: 156 },
@@ -344,6 +350,7 @@
     {
       id: 'cmp_vlk', name: '瓦尔基里军工', sym: 'TLX.VLK', countryId: 'VLT', sector: 'defense',
       ceo: '康拉德·冯·艾希', rating: 'A+', price: 58.90, shares: 220000000,
+      ticker: 'TLX.VLK', instrumentId: 'ins.vlk', revenueBase: 70000, costRatio: 0.61,
       revenue: 6400000000, netIncome: 1020000000, equity: 8400000000,
       eps: 4.64, pe: 12.70, margin: 0.159, marketCap: 12958000000,
       dividend: { amount: 1.10, yieldPct: 1.87, payoutRatio: 0.24, exDay: 190 },
@@ -353,6 +360,7 @@
     {
       id: 'cmp_hlx', name: '海兰信药', sym: 'TLX.HLX', countryId: 'ERP', sector: 'health',
       ceo: '苏鸢', rating: 'AA-', price: 95.30, shares: 350000000,
+      ticker: 'TLX.HLX', instrumentId: 'ins.hlx', revenueBase: 85000, costRatio: 0.58,
       revenue: 8900000000, netIncome: 1850000000, equity: 19600000000,
       eps: 5.29, pe: 18.03, margin: 0.208, marketCap: 33355000000,
       dividend: { amount: 1.40, yieldPct: 1.47, payoutRatio: 0.26, exDay: 215 },
@@ -362,6 +370,7 @@
     {
       id: 'cmp_aur', name: '赤金矿业', sym: 'TLX.AUR', countryId: 'TKR', sector: 'materials',
       ceo: '巴图·额尔登', rating: 'A-', price: 27.60, shares: 1600000000,
+      ticker: 'TLX.AUR', instrumentId: 'ins.aur', revenueBase: 145000, costRatio: 0.63,
       revenue: 16800000000, netIncome: 2400000000, equity: 28300000000,
       eps: 1.50, pe: 18.40, margin: 0.143, marketCap: 44160000000,
       dividend: { amount: 0.75, yieldPct: 2.72, payoutRatio: 0.50, exDay: 240 },
@@ -371,6 +380,7 @@
     {
       id: 'cmp_ocn', name: '远洋航运', sym: 'TLX.OCN', countryId: 'CON', sector: 'logistics',
       ceo: '保罗·基廷', rating: 'BBB', price: 21.15, shares: 460000000,
+      ticker: 'TLX.OCN', instrumentId: 'ins.ocn', revenueBase: 110000, costRatio: 0.70,
       revenue: 12300000000, netIncome: 610000000, equity: 5400000000,
       eps: 1.33, pe: 15.95, margin: 0.050, marketCap: 9729000000,
       dividend: { amount: 0.42, yieldPct: 1.99, payoutRatio: 0.32, exDay: 268 },
@@ -380,6 +390,7 @@
     {
       id: 'cmp_pwr', name: '曦光电力', sym: 'TLX.PWR', countryId: 'NRV', sector: 'utility',
       ceo: '安娜·维尔德', rating: 'AA', price: 46.70, shares: 1200000000,
+      ticker: 'TLX.PWR', instrumentId: 'ins.pwr', revenueBase: 155000, costRatio: 0.65,
       revenue: 18400000000, netIncome: 2050000000, equity: 34100000000,
       eps: 1.71, pe: 27.34, margin: 0.111, marketCap: 56040000000,
       dividend: { amount: 0.95, yieldPct: 2.03, payoutRatio: 0.56, exDay: 300 },
@@ -389,6 +400,7 @@
     {
       id: 'cmp_fnb', name: '联邦清算', sym: 'TLX.FNB', countryId: 'NRV', sector: 'finance',
       ceo: '康斯坦丁·李', rating: 'AAA', price: 62.30, shares: 300000000,
+      ticker: 'TLX.FNB', instrumentId: 'ins.fnb', revenueBase: 90000, costRatio: 0.60,
       revenue: 9600000000, netIncome: 1680000000, equity: 12700000000,
       eps: 5.60, pe: 11.13, margin: 0.175, marketCap: 18690000000,
       dividend: { amount: 1.90, yieldPct: 3.05, payoutRatio: 0.34, exDay: 330 },
@@ -1286,6 +1298,42 @@
     instQty: [500, 3000]
   };
 
+  /* ---------- v0.3.0 运营设施 6 类（guide §1.1 / §2.4；数值为契约冻结值） ---------- */
+  var facilities = [
+    { kind: 'mine',       name: '矿场',       desc: '在源石矿脉上开凿露天采场，产出赤金与燃料原料，扩建受矿脉储量约束。', baseCost: 60000,  baseUpkeep: 900,  baseYield: 2200, maxLevel: 5 },
+    { kind: 'refinery',   name: '精炼厂',     desc: '把原矿与粗料炼成合金与燃料，炉温一停整条供应链都要跟着停。',           baseCost: 90000,  baseUpkeep: 1400, baseYield: 3200, maxLevel: 5 },
+    { kind: 'logistics',  name: '物流枢纽',   desc: '货场、铁路线与调度塔合一，运力就是定价权，天灾季尤为吃紧。',           baseCost: 45000,  baseUpkeep: 700,  baseYield: 1500, maxLevel: 5 },
+    { kind: 'datacenter', name: '数据清算中心', desc: '托管行情撮合与清算算力，为交易席位提供低延迟通道与数据服务。',         baseCost: 120000, baseUpkeep: 2200, baseYield: 4600, maxLevel: 5 },
+    { kind: 'desk',       name: '交易席位',   desc: '买下的不只是柜台，更是做市与承销的牌照，牛市里日进斗金。',             baseCost: 70000,  baseUpkeep: 1100, baseYield: 2600, maxLevel: 5 },
+    { kind: 'warehouse',  name: '仓储中心',   desc: '干仓与冷链仓位，囤货与交收的底座，收益稳健、维护低廉。',               baseCost: 35000,  baseUpkeep: 500,  baseYield: 1100, maxLevel: 5 }
+  ];
+
+  /* ---------- v0.3.0 公司财务/股权默认参数（公司可用自身字段覆盖；guide §1.1 / §2.2 / §2.3） ---------- */
+  var companyFin = {
+    shares: 1000000,
+    revenueBase: 90000,
+    costRatio: 0.62,
+    taxRate: 0.21,
+    payoutRatio: 0.30,
+    boardSeats: 5,
+    quarterDays: 90,
+    seatThresholds: [0.05, 0.15, 0.30],
+    controlThreshold: 0.50
+  };
+
+  /* ---------- v0.3.0 新闻类别：为每条事件模板落地 newsCat（kind → 新闻中心 6 类） ---------- */
+  var NEWS_CAT_BY_KIND = {
+    macro: 'macro',
+    company: 'company',
+    rumor: 'rumor',
+    market: 'market',
+    regulation: 'regulatory',
+    supply: 'world'
+  };
+  events.forEach(function (ev) {
+    if (!ev.newsCat) ev.newsCat = NEWS_CAT_BY_KIND[ev.kind] || 'macro';
+  });
+
   /* ---------- 组装 + 深冻结 ---------- */
   var MCData = {
     version: '0.1.0-exp',
@@ -1299,6 +1347,8 @@
     insurance: insurance,
     help: help,
     micro: micro,
+    facilities: facilities,
+    companyFin: companyFin,
     enums: enums
   };
   meta.enums = enums;

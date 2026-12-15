@@ -235,10 +235,10 @@
     return list[code] || code || '未知错误';
   }
 
-  /* 展示版本：统一 0.3.0。MC.CONST.APP_VERSION（引擎 v0.2 新增）优先；
+  /* 展示版本：统一 0.4.0。MC.CONST.APP_VERSION（引擎 v0.2 新增）优先；
    * MC.VERSION / CONST.VERSION 是存档命名空间（0.1.0-exp），不作为展示版本；
-   * 引擎尚未落盘 APP_VERSION 时回退 0.3.0。 */
-  var APP_VERSION_FALLBACK = '0.3.0';
+   * 引擎尚未落盘 APP_VERSION 时回退 0.4.0。 */
+  var APP_VERSION_FALLBACK = '0.4.0';
   function version() {
     var M = global.MC || {};
     var C = M.CONST || {};

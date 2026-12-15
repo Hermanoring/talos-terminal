@@ -1,9 +1,9 @@
 ﻿{
-    "version":  "0.3.0",
-    "when":  "2026-12-15 00:23:01",
-    "elapsedSec":  13,
-    "total":  61,
-    "passed":  61,
+    "version":  "0.4.0",
+    "when":  "2026-12-15 21:58:40",
+    "elapsedSec":  14,
+    "total":  63,
+    "passed":  63,
     "failed":  0,
     "ok":  true,
     "items":  [
@@ -27,21 +27,21 @@
                   },
                   {
                       "group":  "A",
-                      "name":  "清单项 BAKER-TALOS-0.3.0.apk",
+                      "name":  "清单项 BAKER-TALOS-0.4.0.apk",
                       "ok":  true,
-                      "detail":  "SHA256 + 3046897 bytes 一致"
+                      "detail":  "SHA256 + 3090442 bytes 一致"
                   },
                   {
                       "group":  "A",
-                      "name":  "清单项 TalosTerminal-Setup-0.3.0.exe",
+                      "name":  "清单项 TalosTerminal-Setup-0.4.0.exe",
                       "ok":  true,
-                      "detail":  "SHA256 + 83750121 bytes 一致"
+                      "detail":  "SHA256 + 83760467 bytes 一致"
                   },
                   {
                       "group":  "A",
-                      "name":  "清单项 TalosTerminal-Portable-0.3.0.exe",
+                      "name":  "清单项 TalosTerminal-Portable-0.4.0.exe",
                       "ok":  true,
-                      "detail":  "SHA256 + 83530283 bytes 一致"
+                      "detail":  "SHA256 + 83540635 bytes 一致"
                   },
                   {
                       "group":  "B",
@@ -58,6 +58,12 @@
                   {
                       "group":  "B",
                       "name":  "zip: assets/www/js/engine.js",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "zip: assets/www/js/kline-engine.js",
                       "ok":  true,
                       "detail":  ""
                   },
@@ -83,11 +89,17 @@
                       "group":  "B",
                       "name":  "zip: assets/www/docs/*.md ≥ 13",
                       "ok":  true,
-                      "detail":  "13 个"
+                      "detail":  "14 个"
                   },
                   {
                       "group":  "B",
                       "name":  "zip: assets/www/docs/v0.3-guide.md 存在",
+                      "ok":  true,
+                      "detail":  ""
+                  },
+                  {
+                      "group":  "B",
+                      "name":  "zip: assets/www/docs/v0.4-kline-v3.md 存在",
                       "ok":  true,
                       "detail":  ""
                   },
@@ -123,13 +135,13 @@
                   },
                   {
                       "group":  "B",
-                      "name":  "16 个脚本标签",
+                      "name":  "17 个脚本标签",
                       "ok":  true,
-                      "detail":  "16 个"
+                      "detail":  "17 个"
                   },
                   {
                       "group":  "B",
-                      "name":  "index.html 展示版本 0.3.0",
+                      "name":  "index.html 展示版本 0.4.0",
                       "ok":  true,
                       "detail":  ""
                   },
@@ -137,7 +149,7 @@
                       "group":  "B",
                       "name":  "index.html SHA256 与 app\\ 源一致",
                       "ok":  true,
-                      "detail":  "6e2933bb103963c2839a9af7451b7ccef33fc741641f77c1fe5fb6ba5432f320"
+                      "detail":  "8f9a5fbc48f8eb1a37207e9cd03282dfccb992e07d408217f725443ce122ce55"
                   },
                   {
                       "group":  "B",
@@ -155,17 +167,17 @@
                       "group":  "C",
                       "name":  "package com.meridian.talos",
                       "ok":  true,
-                      "detail":  "package: name=\u0027com.meridian.talos\u0027 versionCode=\u00273001\u0027 versionName=\u00270.3.0\u0027 platformBuildVersionName=\u002714\u0027 platformBuildVersionCode=\u002734\u0027 compileSdkVersion=\u002734\u0027 compileSdkVersionCodename=\u002714\u0027"
+                      "detail":  "package: name=\u0027com.meridian.talos\u0027 versionCode=\u00274001\u0027 versionName=\u00270.4.0\u0027 platformBuildVersionName=\u002714\u0027 platformBuildVersionCode=\u002734\u0027 compileSdkVersion=\u002734\u0027 compileSdkVersionCodename=\u002714\u0027"
                   },
                   {
                       "group":  "C",
-                      "name":  "versionCode 3001",
+                      "name":  "versionCode 4001",
                       "ok":  true,
                       "detail":  ""
                   },
                   {
                       "group":  "C",
-                      "name":  "versionName 0.3.0",
+                      "name":  "versionName 0.4.0",
                       "ok":  true,
                       "detail":  ""
                   },
@@ -209,7 +221,7 @@
                       "group":  "E",
                       "name":  "asar 条目数 \u003e 30",
                       "ok":  true,
-                      "detail":  "61 个"
+                      "detail":  "63 个"
                   },
                   {
                       "group":  "E",
@@ -221,25 +233,25 @@
                       "group":  "E",
                       "name":  "asar index.html SHA256 与 app\\ 源一致",
                       "ok":  true,
-                      "detail":  "6e2933bb103963c2839a9af7451b7ccef33fc741641f77c1fe5fb6ba5432f320"
+                      "detail":  "8f9a5fbc48f8eb1a37207e9cd03282dfccb992e07d408217f725443ce122ce55"
                   },
                   {
                       "group":  "E",
                       "name":  "asar 与 APK index.html SHA256 一致",
                       "ok":  true,
-                      "detail":  "6e2933bb103963c2839a9af7451b7ccef33fc741641f77c1fe5fb6ba5432f320"
+                      "detail":  "8f9a5fbc48f8eb1a37207e9cd03282dfccb992e07d408217f725443ce122ce55"
                   },
                   {
                       "group":  "E",
                       "name":  "asar docs ≥ 13 且 qa-report.md 与源同尺寸",
                       "ok":  true,
-                      "detail":  "docs=13, qa-report=55319 bytes"
+                      "detail":  "docs=14, qa-report=55319 bytes"
                   },
                   {
                       "group":  "E",
-                      "name":  "asar package.json version 0.3.0",
+                      "name":  "asar package.json version 0.4.0",
                       "ok":  true,
-                      "detail":  "0.3.0"
+                      "detail":  "0.4.0"
                   },
                   {
                       "group":  "F",
@@ -309,9 +321,9 @@
                   },
                   {
                       "group":  "F",
-                      "name":  "16 个脚本已注册",
+                      "name":  "17 个脚本已注册",
                       "ok":  true,
-                      "detail":  "16 个"
+                      "detail":  "17 个"
                   },
                   {
                       "group":  "F",
@@ -321,21 +333,21 @@
                   },
                   {
                       "group":  "F",
-                      "name":  "展示版本 0.3.0",
+                      "name":  "展示版本 0.4.0",
                       "ok":  true,
-                      "detail":  "0.3.0"
+                      "detail":  "0.4.0"
                   },
                   {
                       "group":  "F",
-                      "name":  "runtime 展示版本 0.3.0",
+                      "name":  "runtime 展示版本 0.4.0",
                       "ok":  true,
-                      "detail":  "0.3.0"
+                      "detail":  "0.4.0"
                   },
                   {
                       "group":  "F",
-                      "name":  "UI 版本号显示 0.3.0",
+                      "name":  "UI 版本号显示 0.4.0",
                       "ok":  true,
-                      "detail":  "0.3.0"
+                      "detail":  "0.4.0"
                   },
                   {
                       "group":  "F",
@@ -371,7 +383,7 @@
                       "group":  "F",
                       "name":  "截图落盘",
                       "ok":  true,
-                      "detail":  "523 KB"
+                      "detail":  "521 KB"
                   }
               ]
 }

@@ -317,3 +317,72 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\EndfieldMC\build\build.ps
 ### 8. 与 v0.1.0-exp 差异摘要
 
 - 展示版本 0.2.0；Android `versionCode 1001→2001`；产物名 0.2.0；新增 `chart.js` 使脚本 15→16；docs 5→11；`verify.ps1` 48→55 项；`asar-check.js` 15→18 项；新增 APK/asar 与源 `index.html` SHA256 三处一致、`qa-report.md` 同尺寸检查；修复 PS 5.1 原生命令 stderr 中断与 Windows 下 asar 嵌套路径提取；Baker 残留扫描排除 `docs/*.md`。
+
+---
+
+## v0.3.0 打包（2026-12-15）
+
+### 1. 模板与版本口径
+
+- 模板沿用 v0.1.0-exp / v0.2.0：Baker 的 `desktop` 壳（Electron 33.4.11）、`android` 壳（WebView + 本地 asset 服务）、`build/icon.ico`、`desktop\node_modules` 链接；**`D:\Baker` 全程只读，未修改**。
+- 展示版本 `0.3.0`：`MC.CONST.APP_VERSION='0.3.0'`（`window.MC.APP_VERSION` 同值），顶栏 `#mc-ver` 与设置页显示 0.3.0。
+- 存档命名空间**故意保持** `MC.VERSION='0.1.0-exp'`，localStorage 键前缀仍 `mc.talos.0.1.0-exp.`（兼容旧档；导出文件名/页脚里的 `0.1.0-exp` 属预期，与展示版本 0.3.0 不同）。
+- 桌面 `package.json` version → `0.3.0`；Android `versionCode 3001` / `versionName "0.3.0"`；appId/applicationId 仍 `com.meridian.talos`；应用名仍 `MARGIN CALL · TALOS`；**不引入 sw / service worker**。
+- 外壳改为顶栏 `#mc-topnav` 一级 10 组（`data-nav`）+ 二级 `#mc-subnav`，页面容器 16 个 `#mc-page-*`（旧左侧 rail 移除）。
+
+### 2. 相对 v0.2.0 的配置/脚本改动
+
+| 文件 | 改动 |
+|---|---|
+| `desktop/package.json` | `version` 改 `0.3.0`；`copyright` 改 `MARGIN CALL · TALOS 0.3.0`（`artifactName` 模板不变） |
+| `desktop/main.js` | 头注释改 v0.3.0；`APP_VER='0.3.0'`；`SMOKE_PROBE` 去掉 rail 断言，改采 `#mc-topnav [data-nav]` 组数/列表、`.mc-page` 与 `[id^="mc-page-"]` 计数、默认页 `.on`、`#mc-ver` 文本、16 脚本数（保留 `appVersion` / `saveVersion` 等） |
+| `android/app/build.gradle` | `versionCode 2001 → 3001`；`versionName "0.2.0" → "0.3.0"`（`applicationId`/签名/keystore 不变） |
+| `build/build.ps1` | `$VER='0.3.0'`；头注释更新；docs 门槛 11→13；必需文件加 `docs\v0.3-guide.md`；新增 index.html 按实自检（16 个 `<script src>` 且逐一存在、`data-nav="` 10 组、`id="mc-page-*"` 16 个）；badging 断言 `versionCode='3001'` / `versionName='0.3.0'`；exe/哈希清单/注释行改用 `$VER` 派生 0.3.0 |
+| `build/verify.ps1` | `$VER='0.3.0'`；B 组：docs ≥13、`assets/www/docs/v0.3-guide.md` 存在、index.html 含 `mc-topnav` / 10 组 `data-nav` / 16 个 `#mc-page-*` / 16 脚本 / 展示版本 0.3.0；C 组断言 `versionCode 3001` / `versionName 0.3.0`；E 组 docs ≥13 并新增 asar `package.json` version 0.3.0；F 组 rail 13 页断言改为 topnav 10 组、16 个 `#mc-page-*`、UI 版本号 0.3.0；**冒烟前备份并移走 `%APPDATA%\TalosMarginCall\talos-settings.json`，跑完原样放回**（窗口尺寸会被应用记住，避免历史窗口污染默认 1280×800 检查）；共 **61** 项 |
+| `build/asar-check.js` | 头部/断言改 v0.3：`mc-topnav`、10 组 `data-nav`、16 个 `#mc-page-*`、16 脚本且逐个在 asar、`#mc-ver` 0.3.0；壳文件按 asar 根路径校正为 `main.js` / `preload.js` / `package.json`（version 0.3.0）；docs ≥13 且 `app/docs/v0.3-guide.md` 存在；共 **26** 项 |
+| `docs/theme-notes.md` | §13.5/§13.8（P3）修正：旧白底令牌换成 v0.3 暖纸实际值（`--mc-bg #f3f0e6` 等）；更正「应用内暂无主题切换 JS」为已有的 `html[data-theme]` + `MCUI.setTheme/themeGet`（`ui.js:1081/1091`，持久化 `mc.talos.theme`） |
+| `docs/pack-notes.md` | 本文件末尾追加本节 |
+
+### 3. 载荷
+
+- 源：`D:\EndfieldMC\app` **37 个文件 / 2,526,018 B**；`D:\EndfieldMC\docs` **13 个 md**：`content-notes`、`endfield-arch`、`mc-company-research`、`mc-extract`、`pack-notes`、`qa-report`、`release-notes-0.1.0`、`theme-notes`、`v0.2-audit`、`v0.2-guide`、`v0.2-plan`、`v0.2-team`、`v0.3-guide`（较 v0.2 新增 `mc-company-research.md` 与 `v0.3-guide.md`）。
+- `build.ps1` 全量同步到 `desktop\app\` 与 `android\app\src\main\assets\www\`，复制 docs 前清旧 md；`main.js`/`preload.js`/`package.json` 等壳文件留在 `desktop\` 根（asar 根）；`test/`、临时脚本不进包。
+- `index.html` **22,058 B**，SHA256 `6e2933bb103963c2839a9af7451b7ccef33fc741641f77c1fe5fb6ba5432f320`：`#mc-topnav` 10 组 `data-nav`、16 个 `#mc-page-*`、16 个 `<script>` 标签（`rng/hash/data/events/market/trade/finance/insurance/supply/score/engine/terminal-fx/chart/ui/pages/app.js`），`#mc-ver` 文本 0.3.0。
+- `app/js/chart.js` **64,045 B**（K 线 v2：5 周期、自适应/全幅 y 轴、MA、十字线、markers、pulse）。
+- `docs/qa-report.md`：**55,319 B**（含 v0.3.0 终验 ALL GREEN：engine 426、chart-helper 114、mc-ui 285、ui.html 31/31、独立探针 53+41）。
+
+### 4. 产物
+
+| 文件 | 说明 |
+|---|---|
+| `release\BAKER-TALOS-0.3.0.apk` | Android release（自签 keystore，内嵌 assets/www） |
+| `release\TalosTerminal-Setup-0.3.0.exe` | Windows NSIS 安装版（x64） |
+| `release\TalosTerminal-Portable-0.3.0.exe` | Windows 便携版（x64） |
+| `release\SHA256-0.3.0.txt` | 上表三件套的 `SHA256  字节数  文件名`（UTF-8 无 BOM，3 行 + 注释头） |
+
+最终字节数与 SHA256 **以 `release\SHA256-0.3.0.txt` 为准**（不在正文写死，避免循环引用）。v0.1.0-exp 与 v0.2.0 的三件套及对应 SHA 清单仍保留在同一 `release\` 目录，未删除。
+
+### 5. 自检（最终构建实测）
+
+- `build.ps1` 全流程通过；`build\verify.ps1` 汇总 **PASS 61/61**（约 13 秒），末行「全部通过。」。
+- `aapt2 dump badging release\BAKER-TALOS-0.3.0.apk`：`package: name='com.meridian.talos' versionCode='3001' versionName='0.3.0' ...`；`sdkVersion:'24'`；`targetSdkVersion:'34'`；`application-label:'MARGIN CALL · TALOS'`。
+- APK zip：`assets/www/index.html` 含 `MARGIN CALL` / `TALOS` / `mc-topnav`；10 组 `data-nav`、16 个 `#mc-page-*`、16 个脚本标签；`assets/www/js/chart.js` 存在；`assets/www/docs/*.md` **13 个**（含 `v0.3-guide.md`、`qa-report.md`、`pack-notes.md`）；`index.html` SHA256 与源一致（见上）；`docs/qa-report.md` 同尺寸 55,319 B；无 `sw.js`。
+- `asar-check.js` **26/26**：`app/index.html`、16 脚本、10 组 topnav、16 个 `#mc-page-*`、`main.js`/`preload.js`/`package.json`（version 0.3.0）、docs 13、`qa-report.md` 55,319 B；`app.asar` 内 `index.html` SHA256 与源、APK 三处一致。
+- Portable 冒烟（`TALOS_SMOKE=1`）：`packaged=true`、electron 33.4.11 / chrome 130.0.6723.191；窗口标题 `MARGIN CALL · TALOS`，`document.title='MARGIN CALL · TALOS — D001'`；本地服务 `http://127.0.0.1:47328`；窗口 1281×800（1280×800 默认，DPI 允许取整）；topnav 10 组 / 16 个 `#mc-page-*` / 16 脚本；`appVersion=0.3.0`、运行期版本 0.3.0、`#mc-ver` 0.3.0、`saveVersion=0.1.0-exp`；`jsErrors=[]`；截图 `build\logs\smoke-portable.png`。
+- 证据：`build\logs\{build-v030.out.txt, verify-v030.out.txt, apk-badging.txt, gradle.log, electron-builder.log, asar-check.json, smoke-portable.json, smoke-portable.png}` 与 `build\last-verify.json`。
+
+### 6. 隔离与兼容
+
+- 端口 47328-47331（Baker 用 47318-47321）；`userData` 仍 `%APPDATA%\TalosMarginCall`；localStorage 前缀不变；安装默认 `%LOCALAPPDATA%\Programs\TalosTerminal`，卸载不清存档。
+- APK 内 WebView 禁网络子资源；桌面/离线版只服务本地静态文件，无 CDN。
+- **包内本文件的最终性**：先写入本节（正文不写死最终哈希）→ 同步 docs → 整体重打 APK/asar；因此三件套内 `docs/pack-notes.md` 与 `docs\pack-notes.md` 完全一致，最终哈希以 `release\SHA256-0.3.0.txt` 为准。
+
+### 7. 已知限制（0.3.0）
+
+- 存档键前缀/导出文件名仍带 `0.1.0-exp`（刻意兼容旧档），与展示版本 0.3.0 不一致属预期。
+- 未签名 exe（未知发布者提示）/ 自签 APK 不可上架；仅 x64 Windows / Android 7.0+（minSdk 24）；图标仍为占位；构建期依赖 `D:\Baker` 工具链只读；无 sw/service worker；离线。
+- 窗口尺寸/全屏/置顶/无边框状态保存在 `%APPDATA%\TalosMarginCall\talos-settings.json`（应用正常行为）；verify 冒烟已做备份/还原来保证默认 1280×800 检查可重复。
+
+### 8. 与 v0.2.0 差异摘要
+
+- 展示版本 0.3.0；Android `versionCode 2001→3001`；产物名 0.3.0；外壳由左侧 rail 13 页改为顶栏 10 组 `data-nav` + 16 个 `#mc-page-*`（新增公司账本/股权/运营/新闻中心）；`chart.js` v2（20,406→64,045 B）；docs 11→13；`verify.ps1` 55→61 项；`asar-check.js` 18→26 项（壳文件改为 asar 根 `main.js`/`preload.js`/`package.json`）；verify 冒烟隔离已保存窗口设置；theme-notes §13.5/§13.8 旧口径修正。

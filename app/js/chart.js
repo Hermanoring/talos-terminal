@@ -1,4 +1,5 @@
-/* MARGIN CALL · TALOS — MCChart (v0.3.0 · K 线视效 v2 / MCChart.version = 'v2')
+/* MARGIN CALL · TALOS — MCChart v3（v0.4.0 起：K 线渲染/交互引擎换用模板 KlineEngine，保留旧 API 与纯函数）
+ * 实装：kline-engine.js（自带蜡烛/MA/量能/缩放平移/十字线）+ 本文件适配层（TALOS token/模拟时间/markers/auto|wide fit）
  * 纯 canvas 2D：自适应 y 轴 K 线（OHLC 蜡烛 + 影线）+ 平滑 MA5/10/20 + 成交量副图
  * + 价格/时间轴 + 最新价虚线价签 + 最高/最低标记 + 关键点 markers + 十字线/OHLC 浮层 + 动画。
  * 不依赖引擎：接受任意升序 bars（[{t,o,h,l,c,v,amt?}]）或假数据；resize 自适应重绘。
@@ -33,7 +34,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = 'v2';
+  var VERSION = 'v3';
   var ANIM_FADE_MS = 180;      // 整体淡入 180ms
   var ANIM_STAGGER_MS = 160;   // 柱体从左到右 stagger 总时长（≤240ms）
   var ANIM_REVEAL_MS = 80;     // 每根柱体自身显现时长 → 160+80=240ms
@@ -510,1044 +511,416 @@
     return pal.maPal[idx % pal.maPal.length];
   }
 
-  /* ── canvas 小工具 ──────────────────────────────────────────────────── */
-  function roundRectPath(ctx, x, y, w, h, r) {
-    var rr = Math.min(r, w / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + rr, y);
-    ctx.lineTo(x + w - rr, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
-    ctx.lineTo(x + w, y + h - rr);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
-    ctx.lineTo(x + rr, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
-    ctx.lineTo(x, y + rr);
-    ctx.quadraticCurveTo(x, y, x + rr, y);
-    ctx.closePath();
+  /* ═══════════════════════════════════════════════════════════════════════
+   * v0.4 · K 线 v3 适配层
+   *   渲染与交互交给 KlineEngine.Chart（模板引擎：模板蜡烛/平滑均线/滚轮缩放/拖拽/键盘/DPR）
+   *   对外保留 MCChart 公共 API 与纯函数 `_`（chart-helper 断言用），新增 v3 行为：
+   *   - auto：最近 window 根 fit 宽度；wide：全部 bars fit 宽度（自适应）
+   *   - 用户滚轮/拖拽/键盘/双击后的视图保持；双击/「0」/End 复位 fit
+   *   - TALOS token（--mc-k-* 明暗自动）、模拟分钟时间、markers、pulse、空态
+   * ═══════════════════════════════════════════════════════════════════════ */
+  var TF_MS = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000, '1D': 86400000 };
+  var KLE = global.KlineEngine || (function () {
+    if (typeof require !== 'function') return null;
+    try { return require('./kline-engine.js'); } catch (e) { return null; }
+  })();
+  function tfMsOf(tf) { return TF_MS[tf] || 60000; }
+  function reducedMotion() {
+    try { return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
   }
-  function revealFactor(anim, i, count) {
-    if (!anim) return 1;
-    var t0 = count > 1 ? (i / (count - 1)) * anim.stagger : 0;
-    var r = clamp01((anim.elapsed - t0) / anim.reveal);
-    return r * r * (3 - 2 * r);
-  }
-  /* 窗口内最高/最低小三角 + 价格标签 */
-  function drawExtremeMarker(ctx, x, y, price, dp, pal, isHigh, top, bottom, padL, plotW, alpha) {
-    var label = fmtPrice(price, dp);
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.font = FONT_MONO_BOLD;
-    var tw = ctx.measureText(label).width + 8;
-    var lx = Math.max(padL + 2, Math.min(padL + plotW - tw - 2, x - tw / 2));
-    var triW = 4, triH = 6;
-    var color = isHigh ? pal.markerHigh : pal.markerLow;
-    var baseY, tipY, above;
-    if (isHigh) {
-      baseY = y - triH - 2;
-      tipY = y - 1;
-      above = true;
-      if (baseY - 15 < top) { baseY = y + triH + 2; tipY = y + 1; above = false; }
-    } else {
-      baseY = y + triH + 2;
-      tipY = y + 1;
-      above = false;
-      if (baseY + 15 > bottom) { baseY = y - triH - 2; tipY = y - 1; above = true; }
-    }
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(x, tipY);
-    ctx.lineTo(x - triW, baseY);
-    ctx.lineTo(x + triW, baseY);
-    ctx.closePath();
-    ctx.fill();
-    var ly = above ? Math.max(top + 1, baseY - 14) : Math.min(bottom - 13, baseY + 3);
-    ctx.globalAlpha = alpha * 0.8;
-    ctx.fillStyle = pal.panel;
-    roundRectPath(ctx, lx, ly, tw, 12, 2);
-    ctx.fill();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = color;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(label, lx + 4, ly + 2);
-    ctx.restore();
-  }
-  /* 关键点 markers：三角/圆点 + 短标签（开/平/高/低） */
-  function drawUserMarker(ctx, m, x, y, pal, top, bottom, padL, plotW, alpha) {
-    var color = m.kind === 'high' ? pal.markerHigh : m.kind === 'low' ? pal.markerLow : pal.markerTrade;
-    var isDot = (m.kind === 'high' || m.kind === 'low');
-    var side = m.side || '';
-    var below;
-    if (side === 'below' || side === 'sell' || side === 'short') below = true;
-    else if (side === 'above' || side === 'buy' || side === 'long') below = false;
-    else below = (m.kind === 'close' || m.kind === 'low');
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = color;
-    var label = m.label || (MARKER_DEFS[m.kind] && MARKER_DEFS[m.kind].label) || '';
-    var pillY;
-    if (isDot) {
-      ctx.beginPath();
-      ctx.arc(x, y, 3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = pal.panel;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      pillY = below ? y + 8 : y - 22;
-    } else {
-      var triTip = below ? y + 2 : y - 2;
-      var triBase = below ? y + 9 : y - 9;
-      ctx.beginPath();
-      ctx.moveTo(x, triTip);
-      ctx.lineTo(x - 4, triBase);
-      ctx.lineTo(x + 4, triBase);
-      ctx.closePath();
-      ctx.fill();
-      pillY = below ? y + 13 : y - 27;
-    }
-    ctx.font = FONT_CJK_SM;
-    var tw = ctx.measureText(label).width + 8;
-    var px = Math.max(padL + 2, Math.min(padL + plotW - tw - 2, x - tw / 2));
-    pillY = Math.max(top + 1, Math.min(bottom - 15, pillY));
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = color;
-    roundRectPath(ctx, px, pillY, tw, 14, 2);
-    ctx.fill();
-    ctx.fillStyle = pal.ink;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, px + tw / 2, pillY + 7.5);
-    ctx.restore();
+  function numClamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function makeNoop() {
+    var dead = false;
+    var inst = {
+      destroy: function () { dead = true; },
+      update: function () { return inst; },
+      redraw: function () { },
+      pulse: function () { return false; },
+      getBars: function () { return []; },
+      getHover: function () { return null; },
+      getScale: function () { return { source: 'auto' }; },
+      getLayout: function () { return { price: { x: 0, y: 0, w: 0, h: 0 }, vol: { x: 0, y: 0, w: 0, h: 0 }, plotW: 0, slotW: 0, n: 0 }; },
+      getMarkers: function () { return []; },
+      getState: function () { return { tf: '1m', bars: 0, scaleMode: 'auto', window: 0, hover: -1, pulsing: false, destroyed: dead, disabled: true }; }
+    };
+    return inst;
   }
 
-  /* ── 状态 ───────────────────────────────────────────────────────────── */
-  function makeState(cv, opts) {
+  function createCandles(cv, opts) {
     opts = opts || {};
+    if (!cv || !cv.getContext) return makeNoop();
+    try { if (cv.__mcChart && cv.__mcChart.destroy) cv.__mcChart.destroy(); } catch (e) { }
+    if (!KLE || typeof KLE.Chart !== 'function') {
+      var nb = makeNoop();
+      cv.__mcChart = nb;
+      return nb;
+    }
+
     var st = {
-      canvas: cv,
-      bars: normBars(opts.bars),
+      cv: cv,
       tf: opts.tf || '1m',
+      bars: normBars(opts.bars),
       ma: normMa(opts.ma),
-      volume: opts.volume !== false,
-      amount: opts.amount === true || opts.amount === 'true' || opts.showAmount === true,
-      legend: opts.legend !== false,
-      scaleMode: opts.scale === 'wide' ? 'wide' : 'auto',
-      window: normalizeWindow(opts.window),
+      amount: !!opts.amount,
       emptyText: opts.empty || '暂无行情 · 推进一分钟生成',
-      fmtTime: typeof opts.fmtTime === 'function' ? opts.fmtTime : null,
-      onHover: typeof opts.onHover === 'function' ? opts.onHover : null,
+      scale: opts.scale === 'wide' ? 'wide' : 'auto',
+      window: normalizeWindow(opts.window),
       info: resolveEl(opts.info),
-      markers: Array.isArray(opts.markers) ? opts.markers.slice() : [],
-      colors: {
-        up: opts.colorUp || null,
-        down: opts.colorDown || null,
-        wick: opts.colorWick || null,
-        grid: opts.colorGrid || null
-      },
-      animate: opts.animate !== false,
+      markersRaw: opts.markers || [],
+      markers: [],
       hover: null,
-      layout: null,
-      scaleInfo: null,
-      anim: null,
-      pulse: null,
-      raf: 0,
+      pulsingUntil: 0,
+      userAdjusted: false,
       destroyed: false,
-      lastDrawMs: 0,
-      lastPaintAt: 0
-    };
-    if (opts.colors && typeof opts.colors === 'object') {
-      if (opts.colors.up) st.colors.up = opts.colors.up;
-      if (opts.colors.down) st.colors.down = opts.colors.down;
-      if (opts.colors.wick) st.colors.wick = opts.colors.wick;
-      if (opts.colors.grid) st.colors.grid = opts.colors.grid;
-    }
-    return st;
-  }
-  function prefersReduced() {
-    try {
-      return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    } catch (e) { return false; }
-  }
-  function startAnim(st) {
-    if (!st.animate || prefersReduced() || !st.bars.length) { st.anim = null; return; }
-    var n = st.window > 0 ? Math.min(st.window, st.bars.length) : st.bars.length;
-    st.anim = {
-      start: nowMs(), fade: ANIM_FADE_MS, stagger: ANIM_STAGGER_MS,
-      reveal: ANIM_REVEAL_MS, total: n <= 1 ? ANIM_FADE_MS : ANIM_TOTAL_MS
-    };
-  }
-  function triggerPulse(st) {
-    if (st.destroyed || !st.bars.length) return false;
-    st.pulse = { start: nowMs(), dur: PULSE_MS };
-    return true;
-  }
-
-  /* ── DOM 图例（info 元素，保持 v0.2 格式：O/H/L/C/V 必含）────────────── */
-  function drawLegend(st, idx) {
-    if (!st.info) return;
-    var bars = st.bars;
-    if (idx == null || idx < 0 || idx >= bars.length) idx = bars.length ? bars.length - 1 : -1;
-    if (idx < 0) { st.info.textContent = st.emptyText; return; }
-    var b = bars[idx];
-    var dp = decimalsFor(Math.max(b.h, b.o, b.l, b.c));
-    var txt = 'O ' + fmtPrice(b.o, dp) + '  H ' + fmtPrice(b.h, dp) +
-      '  L ' + fmtPrice(b.l, dp) + '  C ' + fmtPrice(b.c, dp) + '  V ' + fmtVol(b.v);
-    if (st.amount) txt += '  额 ' + fmtVol(amtOf(b));
-    for (var i = 0; i < st.ma.length; i++) {
-      var p = st.ma[i];
-      if (p >= 1 && idx >= p - 1) {
-        var sum = 0;
-        for (var k = idx - p + 1; k <= idx; k++) sum += bars[k].c;
-        txt += '  MA' + p + ' ' + fmtPrice(sum / p, dp);
-      }
-    }
-    st.info.textContent = txt;
-  }
-
-  /* ── 核心渲染（不碰 DOM；bench / 动画都走这里）───────────────────────── */
-  function renderChart(ctx, W, H, st, pal, now) {
-    ctx.clearRect(0, 0, W, H);
-    var bars = st.bars;
-    var totalN = bars.length;
-
-    /* 动画进度 */
-    var fadeA = 1, anim = null;
-    if (st.anim) {
-      var el = now - st.anim.start;
-      if (el >= st.anim.total) {
-        st.anim = null;
-      } else {
-        el = Math.max(0, el);
-        fadeA = clamp01(el / st.anim.fade);
-        fadeA = 1 - Math.pow(1 - fadeA, 2);
-        anim = { elapsed: el, fade: st.anim.fade, stagger: st.anim.stagger, reveal: st.anim.reveal };
-      }
-    }
-    /* pulse 进度 */
-    var pulseK = 0;
-    if (st.pulse) {
-      var pe = now - st.pulse.start;
-      if (pe >= st.pulse.dur) st.pulse = null;
-      else pulseK = 1 - Math.max(0, pe) / st.pulse.dur;
-    }
-
-    var win = st.window > 0 ? Math.min(st.window, totalN) : totalN;
-    var start = totalN - win;
-    var vis = start > 0 ? bars.slice(start) : bars;
-    var n = vis.length;
-    /* hover 按全局 bar 索引重算窗口内 local 下标（窗口/周期/条数变化后仍对齐） */
-    var hoverLocal = -1;
-    if (st.hover && st.hover.index >= start && st.hover.index < start + n) hoverLocal = st.hover.index - start;
-
-    /* 布局 */
-    var axisW = W < 340 ? 50 : 62;
-    var axisH = 18;
-    var padT = 8, padL = 6, padB = axisH;
-    var plotW = Math.max(10, W - padL - axisW);
-    var plotH = Math.max(10, H - padT - padB);
-    var hasVol = st.volume && n >= 1;
-    var volH = 0, gap = 0;
-    if (hasVol) {
-      volH = Math.max(20, Math.round(plotH * 0.2));
-      gap = 6;
-      if (volH + gap > plotH - 24) {
-        volH = Math.max(0, plotH - 40);
-        gap = volH > 0 ? 4 : 0;
-        if (volH < 12) { volH = 0; gap = 0; }
-      }
-      if (volH <= 0) { hasVol = false; volH = 0; gap = 0; }
-    }
-    var priceH = Math.max(10, plotH - volH - gap);
-    var priceTop = padT;
-    var volTop = padT + priceH + gap;
-    var timeY = padT + plotH + 2;
-
-    /* 空数据：只显示空态文案，不画任何错位线/压底红线 */
-    if (!n) {
-      st.layout = null;
-      st.scaleInfo = null;
-      ctx.save();
-      ctx.font = FONT_CJK;
-      ctx.fillStyle = pal.bone;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.globalAlpha = 0.88;
-      ctx.fillText(st.emptyText, padL + plotW / 2, padT + plotH / 2);
-      ctx.restore();
-      return;
-    }
-
-    var scale = computeScale(vis, { scale: st.scaleMode, allBars: bars });
-    if (!scale) {
-      st.layout = null;
-      st.scaleInfo = null;
-      ctx.save();
-      ctx.font = FONT_CJK;
-      ctx.fillStyle = pal.bone;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(st.emptyText, padL + plotW / 2, padT + plotH / 2);
-      ctx.restore();
-      return;
-    }
-    var dp = Math.max(decimalsFor(scale.max), scale.decimals);
-    if (dp > 8) dp = 8;
-    var slotW = plotW / n;
-    var barW = Math.max(2, Math.min(14, Math.floor(slotW * 0.66)));
-    if (barW > slotW - 1 && slotW > 3) barW = Math.max(2, Math.floor(slotW - 1));
-    if (barW > 14) barW = 14;
-    function yOf(p) { return priceTop + ((scale.max - p) / (scale.max - scale.min)) * priceH; }
-
-    st.layout = {
-      W: W, H: H, padL: padL, priceTop: priceTop, priceH: priceH, volTop: volTop, volH: volH,
-      axisW: axisW, axisH: axisH, plotW: plotW, slotW: slotW, n: n, total: totalN, start: start,
-      min: scale.min, max: scale.max, span: scale.max - scale.min, dp: dp, barW: barW, gap: gap,
-      scale: scale,
-      colText: pal.text, colCross: pal.cross, colInk: pal.ink, colBone: pal.bone
-    };
-    st.scaleInfo = {
-      min: scale.min, max: scale.max, step: scale.step, decimals: scale.decimals,
-      ticks: scale.ticks.slice(), expanded: scale.expanded, amplitudePct: scale.amplitudePct,
-      source: scale.source, mode: scale.scale, window: win, visible: n, total: totalN, dp: dp
+      onHover: typeof opts.onHover === 'function' ? opts.onHover : null,
+      showVol: opts.volume !== false,
+      listeners: null,
+      themeObs: null,
+      resizeObs: null
     };
 
-    /* 时间轴刻度索引 */
-    var tickCount = Math.min(6, Math.max(1, Math.floor(plotW / 90)));
-    if (n < tickCount) tickCount = n;
-    var timeIdx = [];
-    for (var t = 0; t < tickCount; t++) {
-      var bi = tickCount === 1 ? 0 : Math.round((n - 1) * t / (tickCount - 1));
-      if (timeIdx.indexOf(bi) < 0) timeIdx.push(bi);
-    }
-
-    /* 水平价格网格（5–7 条 nice 刻度）+ 垂直时间网格 */
-    ctx.save();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = pal.grid;
-    ctx.globalAlpha = 0.55 + 0.25 * fadeA;
-    ctx.beginPath();
-    for (var ti = 0; ti < scale.ticks.length; ti++) {
-      var gy = Math.round(yOf(scale.ticks[ti])) + 0.5;
-      ctx.moveTo(padL, gy);
-      ctx.lineTo(padL + plotW, gy);
-    }
-    ctx.stroke();
-    ctx.globalAlpha = 0.32;
-    ctx.beginPath();
-    for (var tj = 0; tj < timeIdx.length; tj++) {
-      var vx0 = Math.round(padL + (timeIdx[tj] + 0.5) * slotW) + 0.5;
-      ctx.moveTo(vx0, priceTop);
-      ctx.lineTo(vx0, padT + plotH);
-    }
-    ctx.stroke();
-    ctx.restore();
-
-    /* 右侧价格标签 */
-    ctx.save();
-    ctx.font = FONT_MONO;
-    ctx.fillStyle = pal.text;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    for (var ai = 0; ai < scale.ticks.length; ai++) {
-      var ay = yOf(scale.ticks[ai]);
-      var ly = Math.max(priceTop + 4, Math.min(priceTop + priceH - 4, ay));
-      ctx.globalAlpha = 0.92 * fadeA;
-      ctx.fillText(fmtPrice(scale.ticks[ai], dp), padL + plotW + 5, ly);
-    }
-    ctx.restore();
-
-    /* 底部时间标签 */
-    ctx.save();
-    ctx.font = FONT_MONO;
-    ctx.fillStyle = pal.text;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    for (var tl = 0; tl < timeIdx.length; tl++) {
-      var bI = timeIdx[tl];
-      var lbl = st.fmtTime ? String(st.fmtTime(vis[bI].t, st.tf)) : fmtTime(vis[bI].t, st.tf);
-      var tx0 = padL + (bI + 0.5) * slotW;
-      tx0 = Math.max(padL + 20, Math.min(padL + plotW - 20, tx0));
-      ctx.globalAlpha = 0.92 * fadeA;
-      ctx.fillText(lbl, tx0, timeY);
-    }
-    ctx.restore();
-
-    /* 成交量副图（按涨跌着色，最大量 bar 加亮边） */
-    var volMax = 0, volMaxIdx = -1;
-    if (hasVol) {
-      for (var vi = 0; vi < n; vi++) {
-        if (vis[vi].v > volMax) { volMax = vis[vi].v; volMaxIdx = vi; }
-      }
-      ctx.save();
-      ctx.strokeStyle = pal.grid;
-      ctx.globalAlpha = 0.45;
-      ctx.beginPath();
-      var sepY = Math.round(volTop - Math.max(2, gap / 2)) + 0.5;
-      ctx.moveTo(padL, sepY);
-      ctx.lineTo(padL + plotW, sepY);
-      ctx.stroke();
-      ctx.restore();
-      for (var vb = 0; vb < n; vb++) {
-        var vbar = vis[vb];
-        var upV = vbar.c >= vbar.o;
-        var vx = Math.round(padL + (vb + 0.5) * slotW - barW / 2);
-        var vh = volMax > 0 ? Math.max(1, Math.round((vbar.v / volMax) * (volH - 4))) : 0;
-        var va = fadeA * revealFactor(anim, vb, n);
-        if (vh > 0) {
-          ctx.globalAlpha = va * 0.62;
-          ctx.fillStyle = upV ? pal.volUp : pal.volDown;
-          ctx.fillRect(vx, volTop + volH - vh, barW, vh);
-        }
-      }
-      ctx.globalAlpha = 1;
-      if (volMaxIdx >= 0 && volMax > 0 && n >= 2) {
-        var mb = vis[volMaxIdx];
-        var mvx = Math.round(padL + (volMaxIdx + 0.5) * slotW - barW / 2) - 1;
-        var mvh = Math.max(1, Math.round((mb.v / volMax) * (volH - 4)));
-        ctx.save();
-        ctx.globalAlpha = fadeA * 0.9;
-        ctx.strokeStyle = pal.markerTrade || pal.cross;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(mvx + 0.5, volTop + volH - mvh - 0.5, barW + 1, mvh + 1);
-        ctx.restore();
-      }
-      ctx.save();
-      ctx.font = '9px Consolas, "Courier New", monospace';
-      ctx.fillStyle = pal.text;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.globalAlpha = 0.82 * fadeA;
-      ctx.fillText('VOL', padL + 2, volTop + 2);
-      if (volMax > 0) {
-        ctx.fillStyle = pal.bone;
-        ctx.globalAlpha = 0.75 * fadeA;
-        ctx.fillText(fmtVol(volMax), padL + plotW + 5, volTop + 3);
-      }
-      ctx.restore();
-    }
-
-    /* 主图内容（裁剪到价格区） */
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(padL, priceTop, plotW, priceH);
-    ctx.clip();
-
-    /* 蜡烛：影线 + 实体 */
-    for (var ci = 0; ci < n; ci++) {
-      var cb = vis[ci];
-      var upC = cb.c >= cb.o;
-      var col = upC ? pal.up : pal.down;
-      /* 影线：显式 colorWick 优先；旧 opts.colorUp/Down 覆盖时影线跟随涨跌色；否则用 --mc-k-wick token */
-      var wcol = (st.colors.wick || st.colors.up || st.colors.down) ? col : (pal.wick || col);
-      var cx = padL + (ci + 0.5) * slotW;
-      var ca = fadeA * revealFactor(anim, ci, n);
-      ctx.globalAlpha = ca;
-      var wx = Math.round(cx) + 0.5;
-      ctx.strokeStyle = wcol;
-      ctx.lineWidth = slotW > 7 ? 1.4 : 1;
-      ctx.beginPath();
-      ctx.moveTo(wx, Math.round(yOf(cb.h)) + 0.5);
-      ctx.lineTo(wx, Math.round(yOf(cb.l)) + 0.5);
-      ctx.stroke();
-      var yO = yOf(cb.o), yC = yOf(cb.c);
-      var bTop = Math.min(yO, yC);
-      var bH = Math.max(1, Math.round(Math.abs(yC - yO)));
-      ctx.fillStyle = col;
-      ctx.fillRect(Math.round(cx - barW / 2), Math.round(bTop), barW, bH);
-    }
-    ctx.globalAlpha = 1;
-
-    /* MA5/10/20 平滑曲线（Catmull-Rom→贝塞尔；线宽 1.4/1.2/1） */
-    var maSeries = [];
-    for (var mi = 0; mi < st.ma.length; mi++) {
-      var period = st.ma[mi];
-      if (!(period >= 2)) continue;
-      var values = calcMA(bars, period);
-      var mColor = maColorFor(pal, period, mi);
-      var mWidth = MA_LINE_WIDTHS[Math.min(mi, MA_LINE_WIDTHS.length - 1)] || 1;
-      var pts = [];
-      for (var pi = 0; pi < n; pi++) {
-        var fullI = start + pi;
-        var mv = values[fullI];
-        if (!isFinite(mv)) continue;
-        pts.push({ x: padL + (pi + 0.5) * slotW, y: yOf(mv) });
-      }
-      maSeries.push({ period: period, values: values, color: mColor, width: mWidth, points: pts });
-      if (pts.length) {
-        var segs = smoothPath(pts);
-        if (segs) {
-          ctx.save();
-          ctx.globalAlpha = anim ? fadeA : 1;
-          ctx.strokeStyle = mColor;
-          ctx.lineWidth = mWidth;
-          ctx.lineJoin = 'round';
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          for (var si = 0; si < segs.length; si++) {
-            var sg = segs[si];
-            if (sg.type === 'M') ctx.moveTo(sg.x, sg.y);
-            else if (sg.type === 'L') ctx.lineTo(sg.x, sg.y);
-            else ctx.bezierCurveTo(sg.c1x, sg.c1y, sg.c2x, sg.c2y, sg.x, sg.y);
-          }
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-    }
-    ctx.globalAlpha = 1;
-
-    /* 窗口内最高 high / 最低 low 小三角 + 价格标签 */
-    if (n >= 2) {
-      var hiIdx = 0, loIdx = 0, hiVal = -Infinity, loVal = Infinity;
-      for (var hi = 0; hi < n; hi++) {
-        if (vis[hi].h > hiVal) { hiVal = vis[hi].h; hiIdx = hi; }
-        if (vis[hi].l < loVal) { loVal = vis[hi].l; loIdx = hi; }
-      }
-      var exA = anim ? fadeA : 1;
-      drawExtremeMarker(ctx, padL + (hiIdx + 0.5) * slotW, yOf(hiVal), hiVal, dp, pal, true, priceTop, priceTop + priceH, padL, plotW, exA);
-      drawExtremeMarker(ctx, padL + (loIdx + 0.5) * slotW, yOf(loVal), loVal, dp, pal, false, priceTop, priceTop + priceH, padL, plotW, exA);
-    }
-
-    /* 最新价水平虚线（标签画在裁剪区外） */
-    var lastBar = vis[n - 1];
-    var lastY = yOf(lastBar.c);
-    var lastCol = lastBar.c >= lastBar.o ? pal.up : pal.down;
-    if (n >= 2) {
-      ctx.save();
-      ctx.globalAlpha = (anim ? fadeA : 1) * 0.85;
-      ctx.strokeStyle = lastCol;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 3]);
-      ctx.beginPath();
-      ctx.moveTo(padL, Math.round(lastY) + 0.5);
-      ctx.lineTo(padL + plotW, Math.round(lastY) + 0.5);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    /* 关键点 markers（按 bar 时间对齐） */
-    if (n >= 2 && st.markers.length) {
-      var allM = prepMarkers(st.markers, bars);
-      for (var mk = 0; mk < allM.length; mk++) {
-        var m = allM[mk];
-        if (m.index < start || m.index >= start + n) continue;
-        var localI = m.index - start;
-        var mx = padL + (localI + 0.5) * slotW;
-        var my = Math.max(priceTop + 2, Math.min(priceTop + priceH - 2, yOf(m.price)));
-        drawUserMarker(ctx, m, mx, my, pal, priceTop, priceTop + priceH, padL, plotW, fadeA * revealFactor(anim, localI, n));
-      }
-    }
-
-    /* 最新蜡烛 pulse 高亮（120ms） */
-    if (pulseK > 0) {
-      var pb = vis[n - 1];
-      var pcx = padL + (n - 0.5) * slotW;
-      var pTop = Math.max(priceTop, Math.min(yOf(pb.h), yOf(pb.l)) - 4);
-      var pBot = Math.min(priceTop + priceH, Math.max(yOf(pb.h), yOf(pb.l)) + 4);
-      var pw2 = Math.max(barW + 8, 14);
-      var px0 = Math.max(padL, Math.min(padL + plotW - pw2, pcx - pw2 / 2));
-      ctx.save();
-      ctx.globalAlpha = 0.25 + 0.75 * pulseK;
-      ctx.strokeStyle = pal.cross || pal.markerTrade;
-      ctx.lineWidth = 1.2 + 1.2 * pulseK;
-      try { ctx.shadowColor = pal.cross || pal.markerTrade; ctx.shadowBlur = 8 * pulseK; } catch (e) {}
-      roundRectPath(ctx, px0, pTop, pw2, Math.max(4, pBot - pTop), 2);
-      ctx.stroke();
-      try { ctx.shadowBlur = 0; } catch (e2) {}
-      ctx.fillStyle = pal.cross || pal.markerTrade;
-      ctx.beginPath();
-      ctx.arc(pcx, Math.max(priceTop + 2, Math.min(priceTop + priceH - 2, yOf(pb.c))), 2 + 1.5 * pulseK, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    ctx.restore(); /* end price clip */
-
-    /* 最新价右侧价签 */
-    if (n >= 2) {
-      var tagTxt = fmtPrice(lastBar.c, dp);
-      var tagY = Math.max(priceTop + 8, Math.min(priceTop + priceH - 8, lastY));
-      ctx.save();
-      ctx.globalAlpha = anim ? fadeA : 1;
-      ctx.font = FONT_MONO_BOLD;
-      ctx.fillStyle = lastCol;
-      ctx.fillRect(padL + plotW + 1, tagY - 8, axisW - 2, 16);
-      ctx.fillStyle = pal.ink;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(tagTxt, padL + plotW + 1 + (axisW - 2) / 2, tagY);
-      ctx.restore();
-    }
-
-    /* 画布内 MA 图例（跟随窗口最后值 / hover 值） */
-    if (n >= 2 && st.legend !== false && maSeries.length) {
-      var legLocal = hoverLocal >= 0 ? hoverLocal : n - 1;
-      var legFull = start + legLocal;
-      ctx.save();
-      ctx.font = FONT_MONO;
-      var items = [];
-      var totalW = 0;
-      for (var li = 0; li < maSeries.length; li++) {
-        var s = maSeries[li];
-        var lv = s.values[legFull];
-        var itemTxt = 'MA' + s.period + ' ' + (isFinite(lv) ? fmtPrice(lv, dp) : '—');
-        var iw = 10 + ctx.measureText(itemTxt).width + 10;
-        items.push({ txt: itemTxt, color: s.color, w: iw });
-        totalW += iw;
-      }
-      var bgX = padL + 4;
-      var bgY = priceTop + 3;
-      var bgW = Math.min(totalW + 8, plotW - 8);
-      if (bgW > 24) {
-        ctx.globalAlpha = (anim ? fadeA : 1) * 0.78;
-        ctx.fillStyle = pal.panel;
-        roundRectPath(ctx, bgX, bgY, bgW, 16, 3);
-        ctx.fill();
-        ctx.globalAlpha = anim ? fadeA : 1;
-        var lx = bgX + 4;
-        var lyText = bgY + 8.5;
-        for (var lj = 0; lj < items.length; lj++) {
-          var it = items[lj];
-          if (lx + it.w > bgX + bgW - 2) break;
-          ctx.strokeStyle = it.color;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(lx, lyText);
-          ctx.lineTo(lx + 7, lyText);
-          ctx.stroke();
-          ctx.fillStyle = it.color;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(it.txt, lx + 10, lyText);
-          lx += it.w;
-        }
-      }
-      ctx.restore();
-    }
-
-    /* 十字线 + 价格/时间标签 + OHLC 浮层 */
-    if (hoverLocal >= 0) {
-      var hiLocal = hoverLocal;
-      var hxb = vis[hiLocal];
-      var hx = padL + (hiLocal + 0.5) * slotW;
-      var hy = Math.max(priceTop, Math.min(priceTop + priceH, st.hover.y));
-      ctx.save();
-      ctx.strokeStyle = pal.cross;
-      ctx.globalAlpha = 0.8;
-      ctx.setLineDash([4, 3]);
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(Math.round(hx) + 0.5, priceTop);
-      ctx.lineTo(Math.round(hx) + 0.5, padT + plotH);
-      ctx.moveTo(padL, Math.round(hy) + 0.5);
-      ctx.lineTo(padL + plotW, Math.round(hy) + 0.5);
-      ctx.stroke();
-      ctx.restore();
-
-      /* 右侧价格标签 */
-      var pAt = scale.max - ((hy - priceTop) / priceH) * (scale.max - scale.min);
-      var lblP = fmtPrice(pAt, dp);
-      ctx.save();
-      ctx.font = FONT_MONO_BOLD;
-      ctx.fillStyle = pal.cross;
-      ctx.fillRect(padL + plotW + 1, hy - 8, axisW - 2, 16);
-      ctx.fillStyle = pal.ink;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(lblP, padL + plotW + 1 + (axisW - 2) / 2, hy);
-      ctx.restore();
-
-      /* 底部时间标签 */
-      var lblT = st.fmtTime ? String(st.fmtTime(hxb.t, st.tf)) : fmtTime(hxb.t, st.tf);
-      ctx.save();
-      ctx.font = FONT_MONO;
-      var twT = ctx.measureText(lblT).width + 10;
-      var bx = Math.max(padL, Math.min(padL + plotW - twT, hx - twT / 2));
-      var byy = padT + plotH + 1;
-      ctx.fillStyle = pal.cross;
-      ctx.fillRect(bx, byy, twT, 15);
-      ctx.fillStyle = pal.ink;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(lblT, bx + twT / 2, byy + 7.5);
-      ctx.restore();
-
-      /* OHLC 浮层 */
-      var prev = (start + hiLocal - 1 >= 0) ? bars[start + hiLocal - 1] : null;
-      var chg = prev ? hxb.c - prev.c : hxb.c - hxb.o;
-      var chgPct = prev && prev.c ? (chg / prev.c * 100) : (hxb.o ? (chg / hxb.o * 100) : 0);
-      var upChg = chg >= 0;
-      var r1 = '开 ' + fmtPrice(hxb.o, dp) + '   高 ' + fmtPrice(hxb.h, dp);
-      var r2 = '低 ' + fmtPrice(hxb.l, dp) + '   收 ' + fmtPrice(hxb.c, dp);
-      var r3 = '量 ' + fmtVol(hxb.v) + (st.amount ? '   额 ' + fmtVol(amtOf(hxb)) : '');
-      var r4 = (upChg ? '+' : '') + fmtPrice(chg, dp) + '  (' + (upChg ? '+' : '') + chgPct.toFixed(2) + '%)';
-      ctx.save();
-      ctx.font = FONT_MONO;
-      var maxTW = Math.max(
-        ctx.measureText(lblT).width, ctx.measureText(r1).width, ctx.measureText(r2).width,
-        ctx.measureText(r3).width, ctx.measureText(r4).width
-      );
-      var bw = Math.ceil(maxTW) + 16;
-      var bh = 80;
-      var tipX = hx + 14;
-      if (tipX + bw > padL + plotW - 4) tipX = hx - 14 - bw;
-      tipX = Math.max(padL + 4, Math.min(padL + plotW - bw - 4, tipX));
-      var tipY = priceTop + (st.legend !== false && maSeries.length && n >= 2 ? 22 : 6);
-      if (tipY + bh > priceTop + priceH - 4) tipY = Math.max(priceTop + 4, priceTop + priceH - bh - 4);
-      ctx.globalAlpha = 0.94;
-      ctx.fillStyle = pal.panel;
-      roundRectPath(ctx, tipX, tipY, bw, bh, 3);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = pal.grid;
-      ctx.lineWidth = 1;
-      roundRectPath(ctx, tipX + 0.5, tipY + 0.5, bw - 1, bh - 1, 3);
-      ctx.stroke();
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = pal.text;
-      ctx.fillText(lblT, tipX + 8, tipY + 11);
-      ctx.fillStyle = pal.bone;
-      ctx.fillText(r1, tipX + 8, tipY + 25);
-      ctx.fillText(r2, tipX + 8, tipY + 39);
-      ctx.fillStyle = pal.text;
-      ctx.fillText(r3, tipX + 8, tipY + 53);
-      ctx.fillStyle = upChg ? pal.up : pal.down;
-      ctx.fillText(r4, tipX + 8, tipY + 67);
-      ctx.restore();
-    }
-
-    /* 单 bar：显示空态文案（不画错位均线/最新价线/极值标记） */
-    if (n === 1) {
-      var hint = emptyMessage(1, st.emptyText);
-      ctx.save();
-      ctx.font = FONT_CJK;
-      var hw = ctx.measureText(hint).width + 24;
-      var hx2 = padL + plotW / 2;
-      var hy2 = priceTop + Math.max(14, Math.min(26, priceH * 0.18));
-      ctx.globalAlpha = 0.9;
-      ctx.fillStyle = pal.panel;
-      roundRectPath(ctx, hx2 - hw / 2, hy2 - 11, hw, 22, 4);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = pal.bone;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(hint, hx2, hy2);
-      ctx.restore();
-    }
-  }
-
-  /* ── 绘制入口（DOM：尺寸/DPR/图例/rAF 调度）──────────────────────────── */
-  function ensureRaf(st) {
-    if (st.raf || st.destroyed) return;
-    var raf = global.requestAnimationFrame || function (fn) { return global.setTimeout(fn, 16); };
-    st.raf = raf(function () {
-      st.raf = 0;
-      if (!st.destroyed) paint(st);
+    var chart = new KLE.Chart(cv, {
+      capacity: Math.max(256, st.bars.length * 2 + 64),
+      ma: st.ma.slice(),
+      ema: [],
+      showMA: st.ma.length > 0,
+      showEMA: false,
+      showVol: st.showVol,
+      intervalMs: tfMsOf(st.tf),
+      barSpacing: KLE.DEFAULT_SPACING,
+      emptyText: st.emptyText
     });
-  }
-  function paint(st) {
-    if (st.destroyed) return;
-    var cv = st.canvas;
-    var W = Math.round(cv.clientWidth || 0);
-    var H = Math.round(cv.clientHeight || 0);
-    if (W < 4) W = Math.round((cv.parentElement && cv.parentElement.clientWidth) || 0);
-    if (H < 4) H = Math.round((cv.parentElement && cv.parentElement.clientHeight) || 0);
-    if (W < 4) W = 600;
-    if (H < 4) H = 220;
-    var dpr = Math.max(1, Math.min(3, Number(global.devicePixelRatio) || 1));
-    var pw = Math.max(1, Math.round(W * dpr));
-    var ph = Math.max(1, Math.round(H * dpr));
-    if (cv.width !== pw) cv.width = pw;
-    if (cv.height !== ph) cv.height = ph;
-    var ctx = cv.getContext('2d');
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var pal = resolvePalette(cv, st);
-    var t0 = nowMs();
-    var now = t0;
-    renderChart(ctx, W, H, st, pal, now);
-    st.lastDrawMs = nowMs() - t0;
-    st.lastPaintAt = now;
-    if (st.hover && st.hover.index >= 0 && st.hover.index < st.bars.length) drawLegend(st, st.hover.index);
-    else drawLegend(st, -1);
-    if (st.anim || st.pulse) ensureRaf(st);
-  }
+    chart.fmtTime = function (ts) { return fmtTime(ts, st.tf); };
 
-  /* ── 实例 ───────────────────────────────────────────────────────────── */
-  function indexAt(st, x) {
-    var L = st.layout;
-    if (!L || !L.n) return -1;
-    if (x < L.padL || x > L.padL + L.plotW) return -1;
-    var idx = Math.floor((x - L.padL) / L.slotW);
-    if (idx < 0) idx = 0;
-    if (idx >= L.n) idx = L.n - 1;
-    return idx;
-  }
-  function noopInst() {
-    return {
-      destroy: function () {}, update: function () {}, redraw: function () {}, pulse: function () { return false; },
-      getBars: function () { return []; }, getHover: function () { return null; },
-      getScale: function () { return null; }, getLayout: function () { return null; },
-      getMarkers: function () { return []; }, getState: function () { return {}; }
-    };
-  }
-  function create(cv, opts) {
-    if (!cv || typeof cv.getContext !== 'function') return noopInst();
-    opts = opts || {};
-    var st = makeState(cv, opts);
-    if (st.animate && st.bars.length) startAnim(st);
+    function applyMarkers() {
+      st.markers = prepMarkers(st.markersRaw, st.bars);
+      if (chart.setMarkers) chart.setMarkers(st.markers);
+    }
 
-    function onMove(ev) {
-      if (st.destroyed) return;
-      var r = cv.getBoundingClientRect();
-      var x = ev.clientX - r.left;
-      var y = ev.clientY - r.top;
-      var local = indexAt(st, x);
-      if (local < 0) {
-        if (st.hover) { st.hover = null; paint(st); }
-        return;
+    function fitView() {
+      var n = chart.series.length;
+      var W = (chart.layout && chart.layout.price && chart.layout.price.w) || 0;
+      if (!(W > 0)) W = cv.clientWidth || 600;
+      var count = st.scale === 'wide' ? n : Math.min(n, st.window > 0 ? st.window : 60);
+      if (!(count >= 1)) count = 1;
+      var spacing = numClamp(W / (count + 0.6), KLE.MIN_SPACING, KLE.MAX_SPACING);
+      chart.state.barSpacing = spacing;
+      chart.state.offset = 0;
+      chart.state.follow = true;
+      chart.invalidate();
+    }
+
+    function refill(resetView) {
+      var keep = (!resetView && st.userAdjusted) ? {
+        bs: chart.state.barSpacing, off: chart.state.offset, fol: chart.state.follow
+      } : null;
+      chart.setBars(st.bars);
+      if (keep) {
+        chart.state.barSpacing = numClamp(keep.bs, KLE.MIN_SPACING, KLE.MAX_SPACING);
+        chart.state.follow = keep.fol;
+        chart.state.offset = numClamp(keep.off, 0, Math.max(0, chart.series.length - 1));
+      } else {
+        chart.state.offset = 0;
+        chart.state.follow = true;
+        fitView();
       }
-      var L = st.layout;
-      var barIndex = (L && L.start ? L.start : 0) + local;
-      if (!st.bars.length || barIndex < 0 || barIndex >= st.bars.length) {
-        if (st.hover) { st.hover = null; paint(st); }
-        return;
+      applyMarkers();
+      chart.invalidate();
+    }
+
+    function getHover() {
+      var h = chart.state;
+      if (!h || !h.hovering || !(h.hoverIndex >= 0) || h.hoverIndex >= st.bars.length) return null;
+      var b = st.bars[h.hoverIndex];
+      if (!b) return null;
+      return { index: h.hoverIndex, localIndex: h.hoverIndex, bar: b, x: h.pointerX, y: h.pointerY };
+    }
+
+    function drawLegend() {
+      var info = st.info;
+      if (!info) return;
+      var bars = st.bars;
+      var hv = getHover();
+      var idx = hv ? hv.index : bars.length - 1;
+      if (idx < 0 || idx >= bars.length) { info.textContent = st.emptyText; return; }
+      var b = bars[idx];
+      var dp = decimalsFor(Math.max(b.h, b.o, b.l, b.c));
+      var txt = 'O ' + fmtPrice(b.o, dp) + '  H ' + fmtPrice(b.h, dp) +
+        '  L ' + fmtPrice(b.l, dp) + '  C ' + fmtPrice(b.c, dp) + '  V ' + fmtVol(b.v);
+      if (st.amount) txt += '  额 ' + fmtVol(amtOf(b));
+      for (var i = 0; i < st.ma.length; i++) {
+        var p = st.ma[i];
+        if (p >= 1 && idx >= p - 1) {
+          var sum = 0;
+          for (var k = idx - p + 1; k <= idx; k++) sum += bars[k].c;
+          txt += '  MA' + p + ' ' + fmtPrice(sum / p, dp);
+        }
       }
-      st.hover = { local: local, barIndex: barIndex, index: barIndex, x: x, y: y };
-      paint(st);
-      var bar = st.bars[barIndex];
-      if (st.onHover) {
-        try { st.onHover({ index: barIndex, localIndex: local, bar: bar, x: x, y: y }); } catch (e) { /* ignore */ }
+      info.textContent = txt;
+    }
+
+    function onMove() {
+      drawLegend();
+      var h = getHover();
+      st.hover = h;
+      if (cv.__mcCross && typeof cv.__mcCross.handler === 'function') {
+        try { cv.__mcCross.handler(h); } catch (e) { }
       }
-      var cross = cv.__mcCross;
-      if (cross && typeof cross.handler === 'function') {
-        try { cross.handler({ index: barIndex, localIndex: local, bar: bar, x: x, y: y }); } catch (e2) { /* ignore */ }
-      }
+      if (st.onHover) { try { st.onHover(h); } catch (e) { } }
     }
     function onLeave() {
-      if (st.destroyed) return;
-      var had = !!st.hover;
       st.hover = null;
-      if (had) paint(st);
-      var cross = cv.__mcCross;
-      if (cross && typeof cross.handler === 'function') {
-        try { cross.handler(null); } catch (e2) { /* ignore */ }
+      drawLegend();
+      if (cv.__mcCross && typeof cv.__mcCross.handler === 'function') {
+        try { cv.__mcCross.handler(null); } catch (e) { }
       }
+      if (st.onHover) { try { st.onHover(null); } catch (e) { } }
     }
-    cv.addEventListener('mousemove', onMove);
-    cv.addEventListener('mouseleave', onLeave);
+    /* 鼠标事件兼容（合成 MouseEvent / 老浏览器）：与模板 pointer 事件同源更新 hover 状态 */
+    function mouseHover(e) {
+      var r = cv.getBoundingClientRect();
+      var x = e.clientX - r.left, y = e.clientY - r.top;
+      var n = chart.series.length;
+      var idx = Math.round(chart.indexAtX(x));
+      if (!(n > 0) || !isFinite(idx)) {
+        chart.state.hovering = false;
+        chart.state.hoverIndex = -1;
+      } else {
+        chart.state.hovering = true;
+        chart.state.hoverIndex = Math.max(0, Math.min(n - 1, idx));
+        chart.state.pointerX = x;
+        chart.state.pointerY = y;
+      }
+      chart.invalidate();
+      onMove();
+    }
+    function mouseLeave() {
+      chart.state.hovering = false;
+      chart.state.hoverIndex = -1;
+      chart.invalidate();
+      onLeave();
+    }
+    cv.addEventListener('pointermove', onMove);
+    cv.addEventListener('pointerleave', onLeave);
+    cv.addEventListener('pointercancel', onLeave);
+    cv.addEventListener('mousemove', mouseHover);
+    cv.addEventListener('mouseleave', mouseLeave);
+    st.listeners = { move: onMove, leave: onLeave, mmove: mouseHover, mleave: mouseLeave };
 
-    var ro = null;
-    if (typeof global.ResizeObserver === 'function') {
+    /* 用户交互 → 之后 update 保留用户视图；复位/最新 → 回到 fit */
+    var origZoom = chart.zoomAt.bind(chart);
+    var origPan = chart.panBy.bind(chart);
+    var origReset = chart.resetView.bind(chart);
+    var origLatest = chart.scrollToLatest.bind(chart);
+    chart.zoomAt = function (f, x) { st.userAdjusted = true; return origZoom(f, x); };
+    chart.panBy = function (n) { st.userAdjusted = true; return origPan(n); };
+    chart.resetView = function () { st.userAdjusted = false; var r = origReset(); fitView(); return r; };
+    chart.scrollToLatest = function () { st.userAdjusted = false; var r = origLatest(); fitView(); return r; };
+
+    /* 主题切换（html[data-theme]）→ 重读 token 并重绘 */
+    if (global.MutationObserver && global.document && global.document.documentElement) {
       try {
-        ro = new global.ResizeObserver(function () { paint(st); });
-        ro.observe(cv);
-        if (cv.parentElement) ro.observe(cv.parentElement);
-      } catch (e) { ro = null; }
+        st.themeObs = new global.MutationObserver(function () {
+          if (st.destroyed) return;
+          chart.refreshTheme();
+          chart.invalidate();
+        });
+        st.themeObs.observe(global.document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+      } catch (e) { st.themeObs = null; }
     }
-    var onWinResize = function () { paint(st); };
-    if (!ro) global.addEventListener('resize', onWinResize);
+    /* 尺寸变化 → fill 宽度重算 fit（用户未手动缩放时） */
+    if (global.ResizeObserver) {
+      try {
+        st.resizeObs = new global.ResizeObserver(function () {
+          if (st.destroyed) return;
+          if (!st.userAdjusted) fitView();
+          chart.invalidate();
+        });
+        st.resizeObs.observe(cv);
+      } catch (e) { st.resizeObs = null; }
+    }
 
     var inst = {
-      version: VERSION,
       destroy: function () {
         if (st.destroyed) return;
         st.destroyed = true;
-        st.anim = null;
-        st.pulse = null;
-        try { if (st.raf) { (global.cancelAnimationFrame || global.clearTimeout)(st.raf); } } catch (e) { /* ignore */ }
-        st.raf = 0;
-        try { cv.removeEventListener('mousemove', onMove); } catch (e) { /* ignore */ }
-        try { cv.removeEventListener('mouseleave', onLeave); } catch (e2) { /* ignore */ }
-        if (ro) { try { ro.disconnect(); } catch (e3) { /* ignore */ } }
-        else global.removeEventListener('resize', onWinResize);
-        if (cv.__mcChart === inst) { try { delete cv.__mcChart; } catch (e4) { cv.__mcChart = null; } }
+        try { cv.removeEventListener('pointermove', st.listeners.move); } catch (e) { }
+        try { cv.removeEventListener('pointerleave', st.listeners.leave); } catch (e) { }
+        try { cv.removeEventListener('pointercancel', st.listeners.leave); } catch (e) { }
+        if (st.themeObs) { try { st.themeObs.disconnect(); } catch (e) { } }
+        if (st.resizeObs) { try { st.resizeObs.disconnect(); } catch (e) { } }
+        try { chart.destroy(); } catch (e) { }
+        if (cv.__mcChart === inst) cv.__mcChart = null;
       },
-      update: function (next) {
-        if (st.destroyed) return;
-        next = next || {};
-        var prevEmpty = st.bars.length === 0;
-        var shouldAnimate = false;
-        var tfChanged = false;
-        if ('bars' in next) {
-          st.bars = normBars(next.bars);
+      update: function (o2) {
+        if (st.destroyed) return inst;
+        o2 = o2 || {};
+        var reset = false;
+        if (o2.tf && o2.tf !== st.tf) {
+          st.tf = o2.tf;
+          chart.intervalMs = tfMsOf(st.tf);
+          chart.fmtTime = function (ts) { return fmtTime(ts, st.tf); };
+          reset = true;
         }
-        if ('tf' in next) {
-          var ntf = next.tf || st.tf;
-          if (ntf !== st.tf) { st.tf = ntf; shouldAnimate = true; tfChanged = true; }
+        if (o2.scale && o2.scale !== st.scale) {
+          st.scale = o2.scale === 'wide' ? 'wide' : 'auto';
+          st.userAdjusted = false;
+          reset = true;
         }
-        if ('ma' in next) st.ma = normMa(next.ma);
-        if ('volume' in next) st.volume = next.volume !== false;
-        if ('amount' in next) st.amount = next.amount === true || next.amount === 'true';
-        if ('showAmount' in next) st.amount = next.showAmount === true;
-        if ('legend' in next) st.legend = next.legend !== false;
-        if ('scale' in next) st.scaleMode = next.scale === 'wide' ? 'wide' : 'auto';
-        if ('window' in next) st.window = normalizeWindow(next.window);
-        if ('markers' in next) st.markers = Array.isArray(next.markers) ? next.markers.slice() : [];
-        if ('info' in next) st.info = resolveEl(next.info);
-        if ('empty' in next) st.emptyText = next.empty || st.emptyText;
-        if ('fmtTime' in next) st.fmtTime = typeof next.fmtTime === 'function' ? next.fmtTime : null;
-        if ('onHover' in next) st.onHover = typeof next.onHover === 'function' ? next.onHover : null;
-        if ('colorUp' in next) st.colors.up = next.colorUp || null;
-        if ('colorDown' in next) st.colors.down = next.colorDown || null;
-        if ('colorWick' in next) st.colors.wick = next.colorWick || null;
-        if ('colorGrid' in next) st.colors.grid = next.colorGrid || null;
-        if ('colors' in next && next.colors && typeof next.colors === 'object') {
-          if ('up' in next.colors) st.colors.up = next.colors.up || null;
-          if ('down' in next.colors) st.colors.down = next.colors.down || null;
-          if ('wick' in next.colors) st.colors.wick = next.colors.wick || null;
-          if ('grid' in next.colors) st.colors.grid = next.colors.grid || null;
+        if (o2.window != null && normalizeWindow(o2.window) !== st.window) {
+          st.window = normalizeWindow(o2.window);
+          reset = true;
         }
-        if ('animate' in next) {
-          st.animate = next.animate !== false;
-          if (!st.animate) st.anim = null;
+        if (o2.ma !== undefined) {
+          var nm = normMa(o2.ma);
+          if (nm.join(',') !== st.ma.join(',')) {
+            st.ma = nm;
+            chart.ind = new KLE.IndicatorSet(chart.series, { ma: nm, ema: [] });
+            chart.state.showMA = nm.length > 0;
+            reset = true;
+          }
         }
-        if (next.animate === true) { st.animate = true; shouldAnimate = true; }
-        if (prevEmpty && st.bars.length > 0) shouldAnimate = true;
-        if (shouldAnimate && st.bars.length && st.animate) startAnim(st);
-        if (tfChanged) st.hover = null;
-        if (st.hover && st.hover.index >= st.bars.length) st.hover = null;
-        paint(st);
+        if (o2.volume !== undefined) {
+          st.showVol = o2.volume !== false;
+          chart.state.showVol = st.showVol;
+        }
+        if (o2.bars) st.bars = normBars(o2.bars);
+        if (o2.markers) st.markersRaw = o2.markers;
+        if (o2.empty) st.emptyText = o2.empty;
+        if (o2.amount !== undefined) st.amount = !!o2.amount;
+        if (o2.info) st.info = resolveEl(o2.info);
+        if (o2.onHover !== undefined) st.onHover = typeof o2.onHover === 'function' ? o2.onHover : null;
+        chart.emptyText = st.emptyText;
+        refill(reset);
+        drawLegend();
+        return inst;
       },
-      redraw: function () { paint(st); },
+      redraw: function () { chart.invalidate(); drawLegend(); return inst; },
       pulse: function () {
-        if (st.destroyed) return false;
-        var ok = triggerPulse(st);
-        if (ok) { paint(st); ensureRaf(st); }
-        return ok;
+        if (st.destroyed || !st.bars.length) return false;
+        st.pulsingUntil = Date.now() + 120;
+        chart._lastPricePulse = (global.performance && global.performance.now) ? global.performance.now() : Date.now();
+        chart.invalidate();
+        return true;
       },
       getBars: function () { return st.bars.slice(); },
-      getHover: function () {
-        if (!st.hover || !st.bars[st.hover.index]) return null;
-        return { index: st.hover.index, bar: st.bars[st.hover.index] };
-      },
+      getHover: getHover,
       getScale: function () {
-        if (!st.scaleInfo) return null;
-        var s = st.scaleInfo;
-        return {
-          min: s.min, max: s.max, step: s.step, decimals: s.decimals, ticks: s.ticks.slice(),
-          expanded: s.expanded, amplitudePct: s.amplitudePct, source: s.source, mode: s.mode,
-          window: s.window, visible: s.visible, total: s.total, dp: s.dp
-        };
+        var n = st.bars.length;
+        var count = st.scale === 'wide' ? n : Math.min(n, st.window > 0 ? st.window : 60);
+        return { source: st.scale, mode: st.scale, count: count, bars: n, barSpacing: chart.state.barSpacing };
       },
       getLayout: function () {
-        if (!st.layout) return null;
-        var L = st.layout;
+        var L = chart.layout || {};
+        var vr = chart._visibleRange ? chart._visibleRange() : { from: 0, to: 0 };
         return {
-          W: L.W, H: L.H, padL: L.padL, priceTop: L.priceTop, priceH: L.priceH,
-          volTop: L.volTop, volH: L.volH, plotW: L.plotW, slotW: L.slotW,
-          n: L.n, start: L.start, min: L.min, max: L.max, dp: L.dp, barW: L.barW
+          price: L.price || { x: 0, y: 0, w: 0, h: 0 },
+          vol: L.vol || { x: 0, y: 0, w: 0, h: 0 },
+          plotW: (L.price && L.price.w) || 0,
+          slotW: chart.state.barSpacing,
+          n: chart.series.length,
+          start: vr.from,
+          end: vr.to
         };
       },
-      getMarkers: function () { return prepMarkers(st.markers, st.bars); },
+      getMarkers: function () { return st.markers.slice(); },
       getState: function () {
         return {
-          tf: st.tf, bars: st.bars.length, window: st.window, scaleMode: st.scaleMode,
-          animating: !!st.anim, pulsing: !!st.pulse, hover: st.hover ? st.hover.index : -1,
-          lastDrawMs: st.lastDrawMs, legend: st.legend, volume: st.volume, amount: st.amount,
-          scale: st.scaleInfo ? { min: st.scaleInfo.min, max: st.scaleInfo.max, ticks: st.scaleInfo.ticks.length, source: st.scaleInfo.source } : null
+          tf: st.tf,
+          bars: st.bars.length,
+          scaleMode: st.scale,
+          window: st.window,
+          hover: chart.state ? chart.state.hoverIndex : -1,
+          pulsing: Date.now() < st.pulsingUntil,
+          destroyed: st.destroyed,
+          barSpacing: chart.state ? chart.state.barSpacing : 0,
+          offset: chart.state ? chart.state.offset : 0,
+          follow: chart.state ? !!chart.state.follow : true,
+          showMA: chart.state ? !!chart.state.showMA : false,
+          showEMA: chart.state ? !!chart.state.showEMA : false,
+          showVol: chart.state ? !!chart.state.showVol : false,
+          userAdjusted: st.userAdjusted,
+          hoverIndex: chart.state ? chart.state.hoverIndex : -1
         };
       }
     };
 
-    paint(st);
+    if (typeof chart.resize === 'function') { try { chart.resize(); } catch (e) { } }
+    refill(true);
+    drawLegend();
+    cv.__mcChart = inst;
     return inst;
   }
 
-  function candles(canvas, opts) {
-    if (!canvas) return noopInst();
-    if (canvas.__mcChart && typeof canvas.__mcChart.destroy === 'function') {
-      try { canvas.__mcChart.destroy(); } catch (e) { /* ignore */ }
-    }
-    var inst = create(canvas, opts);
-    canvas.__mcChart = inst;
-    return inst;
-  }
-
-  /* 十字线回调注册（与 MCChart.candles 协作：mousemove 时回调 handler({index,bar,x,y})，无数据/离开时 null） */
+  /* ── tickCross：十字线回调（无数据/离开 → null） ───────────────────────── */
   function tickCross(canvas, handler) {
-    if (!canvas) return { destroy: function () {} };
-    var prev = canvas.__mcCross;
-    canvas.__mcCross = { handler: typeof handler === 'function' ? handler : null };
+    var cv = resolveEl(canvas);
+    if (!cv) return { destroy: function () { } };
+    var prev = cv.__mcCross || null;
+    var token = {};
+    cv.__mcCross = { handler: typeof handler === 'function' ? handler : null, token: token };
     return {
       destroy: function () {
-        if (canvas.__mcCross && canvas.__mcCross.handler === handler) { canvas.__mcCross = prev || null; }
+        if (cv.__mcCross && cv.__mcCross.token === token) cv.__mcCross = prev;
       }
     };
   }
 
-  /* 最后一根蜡烛 120ms 高亮闪烁（实时模式 ui 调用；canvas 可为元素或选择器） */
+  /* ── pulse(canvas|selector) ─────────────────────────────────────────── */
   function pulse(canvas) {
     var cv = resolveEl(canvas);
     if (!cv || !cv.__mcChart || typeof cv.__mcChart.pulse !== 'function') return false;
     try { return !!cv.__mcChart.pulse(); } catch (e) { return false; }
   }
 
-  /* 性能基准：返回一次重绘平均毫秒数（多次取平均，去掉首帧预热；不动传入 canvas 的现有实例） */
+  /* ── bench：240 bar 引擎重绘耗时（ms，多次平均） ─────────────────────── */
+  var lastBench = 0;
+  function benchNow() {
+    return (global.performance && typeof global.performance.now === 'function') ? global.performance.now() : Date.now();
+  }
   function bench(canvas, bars, opts) {
-    opts = opts || {};
-    if (typeof global.document === 'undefined' || !global.document.createElement) return NaN;
-    var srcCv = canvas && typeof canvas.getContext === 'function' ? canvas : null;
-    var W = 720, H = 320;
-    if (srcCv) {
-      var cw = Math.round(srcCv.clientWidth || 0), ch = Math.round(srcCv.clientHeight || 0);
-      if (cw > 4 && ch > 4) { W = cw; H = ch; }
+    lastBench = 0;
+    if (!KLE || typeof KLE.Chart !== 'function') return 0;
+    var doc = global.document;
+    if (!doc || !doc.createElement) return 0;
+    var cv;
+    try { cv = doc.createElement('canvas'); } catch (e) { return 0; }
+    cv.width = 720;
+    cv.height = 320;
+    try {
+      var c = new KLE.Chart(cv, {
+        capacity: 512,
+        ma: [5, 10, 20],
+        ema: [],
+        showMA: true,
+        showEMA: false,
+        showVol: true,
+        intervalMs: tfMsOf((opts && opts.tf) || '1m')
+      });
+      c.setBars(normBars(bars || []));
+      c.state.barSpacing = 9;
+      c.state.offset = 0;
+      c.state.follow = true;
+      if (typeof c.resize === 'function') c.resize();
+      c._render(benchNow());
+      var t0 = benchNow(), N = 20, ts = t0;
+      for (var i = 0; i < N; i++) { ts += 1; c._render(ts); }
+      lastBench = (benchNow() - t0) / N;
+      api.lastBench = lastBench;
+      c.destroy();
+    } catch (e) {
+      lastBench = 0;
     }
-    var cv = global.document.createElement('canvas');
-    cv.width = W;
-    cv.height = H;
-    var ctx = cv.getContext('2d');
-    if (!ctx) return NaN;
-    var bb = bars;
-    if (!bb && srcCv && srcCv.__mcChart && typeof srcCv.__mcChart.getBars === 'function') bb = srcCv.__mcChart.getBars();
-    if (!bb || !bb.length) {
-      bb = [];
-      var t0b = Date.now();
-      var seed = 1;
-      for (var i = 0; i < 240; i++) {
-        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-        var base = 100 + Math.sin(i / 9) * 6 + (seed % 1000) / 1000;
-        var o = base + ((seed >> 7) % 100 - 50) / 200;
-        var c = base + ((seed >> 13) % 100 - 50) / 200;
-        var h = Math.max(o, c) + ((seed >> 3) % 30) / 100;
-        var l = Math.min(o, c) - ((seed >> 5) % 30) / 100;
-        bb.push({ t: t0b + i * 60000, o: o, h: h, l: l, c: c, v: 100 + (seed % 900) });
-      }
-    }
-    var st = makeState(cv, {
-      bars: bb, tf: opts.tf || '1m', ma: opts.ma, volume: opts.volume,
-      markers: opts.markers, scale: opts.scale, window: opts.window,
-      legend: opts.legend, amount: opts.amount, animate: false,
-      colorUp: opts.colorUp, colorDown: opts.colorDown
-    });
-    var host = srcCv || global.document.body || global.document.documentElement;
-    var runs = Math.max(1, Math.floor(Number(opts.runs) || 8));
-    var now = nowMs();
-    var pal = resolvePalette(host, st);
-    renderChart(ctx, W, H, st, pal, now); // warmup
-    var t0 = nowMs();
-    for (var r = 0; r < runs; r++) {
-      pal = resolvePalette(host, st);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      renderChart(ctx, W, H, st, pal, now);
-    }
-    var ms = (nowMs() - t0) / runs;
-    api.lastBench = ms;
-    if (opts.log === true && global.console && typeof global.console.debug === 'function') {
-      try { global.console.debug('[MCChart.bench] ' + st.bars.length + ' bars @' + W + 'x' + H + ' → ' + ms.toFixed(2) + ' ms/redraw'); } catch (e) {}
-    }
-    return ms;
+    return lastBench;
   }
 
   var api = {
     version: VERSION,
-    candles: candles,
+    candles: createCandles,
     tickCross: tickCross,
     pulse: pulse,
     bench: bench,
-    lastBench: null,
+    lastBench: 0,
     /* 便于测试/调试的内部纯函数（保持 v0.2 旧键名） */
     _fmtTime: fmtTime,
     _fmtVol: fmtVol,
@@ -1588,7 +961,6 @@
       }
     }
   };
-
   global.MCChart = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

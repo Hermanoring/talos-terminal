@@ -592,6 +592,629 @@
     return out;
   };
 
+  /* ============================================================
+   * v0.3.0 · 公司账本、股息、公司行动（MC.company）与董事会（MC.board）
+   * 契约：docs/v0.3-guide.md §2
+   * ============================================================ */
+  function DATA() { return root.MCData || {}; }
+  function round6(x) { return Math.round((x || 0) * 1000000) / 1000000; }
+
+  /* 确定性哈希 PRNG（不消耗 S.rng，供 AI 回购等非玩家动作使用） */
+  function detRand(seed, a, b) {
+    var h = ((seed >>> 0) ^ Math.imul((a | 0) + 1, 0x9e3779b1) ^ Math.imul((b | 0) + 1, 0x85ebca6b)) >>> 0;
+    h ^= h >>> 16;
+    h = Math.imul(h, 0x7feb352d);
+    h ^= h >>> 15;
+    h = Math.imul(h, 0x846ca68b);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+
+  function finDef() { return DATA().companyFin || {}; }
+
+  function findCompany(S, id) {
+    if (!S || !S.companies || id == null) return null;
+    var key = String(id);
+    for (var i = 0; i < S.companies.length; i++) {
+      var co = S.companies[i];
+      if (co.id === id || co.ticker === id || co.sym === id || co.instrumentId === id) return co;
+      if (String(co.id) === key || String(co.ticker) === key || String(co.sym) === key || String(co.instrumentId) === key) return co;
+    }
+    return null;
+  }
+
+  function symOf(co) { return (co && (co.sym || co.ticker || co.instrumentId)) || ''; }
+
+  function instOf(S, co) {
+    if (!co || !M() || !M().find) return null;
+    var cands = [co.sym, co.ticker, co.instrumentId];
+    for (var i = 0; i < cands.length; i++) {
+      if (!cands[i]) continue;
+      var inst = M().find(S, cands[i]);
+      if (inst) return inst;
+    }
+    return null;
+  }
+
+  function countryOf(S, countryId) {
+    var list = (S && S.countries) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === countryId) return list[i];
+    return null;
+  }
+
+  function countryStability(S, countryId) {
+    var c = countryOf(S, countryId);
+    if (!c) return 1;
+    var risk = (c.risk != null) ? Number(c.risk) : 30;
+    var infl = Number(c.inflation == null ? 2 : c.inflation);
+    var target = Number(c.target == null ? 2 : c.target);
+    return clamp(1.05 - risk / 200 - Math.abs(infl - target) * 0.01, 0.5, 1.05);
+  }
+
+  function priceOf(S, co) {
+    var inst = instOf(S, co);
+    var p = inst ? inst.last : (co ? co.price : 0);
+    return Number(p) || 0;
+  }
+
+  function finParams(co, L) {
+    var d = finDef();
+    var sharesRaw = (L && L.shares != null) ? L.shares : ((co && co.shares != null) ? co.shares : d.shares);
+    var shares = Number(sharesRaw) || 1000000;
+    var payoutRaw;
+    if (L && L.payoutRatio != null) payoutRaw = L.payoutRatio;
+    else if (co && co.dividend && co.dividend.payoutRatio != null) payoutRaw = co.dividend.payoutRatio;
+    else payoutRaw = d.payoutRatio;
+    var payoutRatio = Number(payoutRaw);
+    if (!isFinite(payoutRatio)) payoutRatio = 0.3;
+    payoutRatio = clamp(payoutRatio, 0, 1);
+    return {
+      shares: shares,
+      revenueBase: Number((co && co.revenueBase) || d.revenueBase) || 90000,
+      costRatio: (co && co.costRatio != null) ? Number(co.costRatio) : (d.costRatio != null ? Number(d.costRatio) : 0.62),
+      taxRate: (co && co.taxRate != null) ? Number(co.taxRate) : (d.taxRate != null ? Number(d.taxRate) : 0.21),
+      payoutRatio: payoutRatio,
+      quarterDays: Number(d.quarterDays) || 90,
+      seatThresholds: Array.isArray(d.seatThresholds) ? d.seatThresholds.slice() : [0.05, 0.15, 0.30],
+      controlThreshold: d.controlThreshold != null ? Number(d.controlThreshold) : 0.50,
+      boardSeats: Number(d.boardSeats) || 5
+    };
+  }
+
+  function defaultLedger(co, S) {
+    var p = finParams(co, null);
+    var annualNet = p.revenueBase * 365 * (1 - p.costRatio);
+    var equity = Math.max(1000000, round2(annualNet * 10));
+    var day = (S && S.clock && S.clock.day) || 1;
+    return {
+      shares: p.shares,
+      cash: round2(p.revenueBase * 45),
+      debt: round2(equity * 0.20),
+      equity: equity,
+      payoutRatio: p.payoutRatio,
+      taxRate: p.taxRate,
+      quarters: [],
+      dividends: [],
+      buybacks: [],
+      issues: [],
+      period: { revenue: 0, opex: 0, dayStart: day }
+    };
+  }
+
+  function ensureLedger(S, co) {
+    if (!S.companyLedger) S.companyLedger = {};
+    var L = S.companyLedger[co.id];
+    if (!L) {
+      L = defaultLedger(co, S);
+      S.companyLedger[co.id] = L;
+    }
+    if (!Array.isArray(L.quarters)) L.quarters = [];
+    if (!Array.isArray(L.dividends)) L.dividends = [];
+    if (!Array.isArray(L.buybacks)) L.buybacks = [];
+    if (!Array.isArray(L.issues)) L.issues = [];
+    if (!L.period) L.period = { revenue: 0, opex: 0, dayStart: (S.clock && S.clock.day) || 1 };
+    if (L.period.revenue == null) L.period.revenue = 0;
+    if (L.period.opex == null) L.period.opex = 0;
+    if (L.period.dayStart == null) L.period.dayStart = (S.clock && S.clock.day) || 1;
+    var p = finParams(co, L);
+    if (L.shares == null) L.shares = p.shares;
+    if (L.payoutRatio == null) L.payoutRatio = p.payoutRatio;
+    if (L.taxRate == null) L.taxRate = p.taxRate;
+    if (L.cash == null) L.cash = round2(p.revenueBase * 45);
+    if (L.debt == null) L.debt = round2(Math.max(1000000, p.revenueBase * 365 * (1 - p.costRatio) * 10) * 0.2);
+    if (L.equity == null) L.equity = Math.max(1000000, round2(p.revenueBase * 365 * (1 - p.costRatio) * 10));
+    return L;
+  }
+
+  function ensureBoard(S, co) {
+    if (!S.board) S.board = {};
+    var B = S.board[co.id];
+    if (!B) {
+      B = { seats: Number(finDef().boardSeats) || 5, lastActionDay: 0, proposals: [], proxyUntil: 0 };
+      S.board[co.id] = B;
+    }
+    if (!Array.isArray(B.proposals)) B.proposals = [];
+    if (B.seats == null) B.seats = Number(finDef().boardSeats) || 5;
+    if (B.lastActionDay == null) B.lastActionDay = 0;
+    if (B.proxyUntil == null) B.proxyUntil = 0;
+    return B;
+  }
+
+  function pushProposal(B, rec) {
+    B.proposals.push(rec);
+    if (B.proposals.length > 50) B.proposals.shift();
+  }
+
+  function heldQty(S, co) {
+    var sym = symOf(co);
+    var held = 0;
+    for (var i = 0; i < (S.positions || []).length; i++) {
+      var pos = S.positions[i];
+      if (pos.sym === sym && (pos.qty || 0) > 0) held += pos.qty;
+    }
+    return held;
+  }
+
+  /* 价格冲击：同步标的 last/anchor/fair 与公司快照 */
+  function applyImpact(S, co, pct) {
+    var inst = instOf(S, co);
+    if (!inst) return co ? (co.price || 0) : 0;
+    var f = 1 + pct;
+    var cur = Number(inst.last) || Number(co.price) || 0;
+    var last = round2(cur * f);
+    if (last <= 0) last = 0.01;
+    inst.last = last;
+    var anchor = Number(inst.anchor != null ? inst.anchor : (inst.fair != null ? inst.fair : cur));
+    if (anchor > 0) {
+      var a2 = round2(anchor * f);
+      if (a2 <= 0) a2 = 0.01;
+      if (inst.anchor != null) inst.anchor = a2;
+      if (inst.fair != null) inst.fair = a2;
+    }
+    if (inst.prevClose != null && inst.prevClose > 0) inst.changePct = round2((last / inst.prevClose - 1) * 100);
+    var L = (S.companyLedger && S.companyLedger[co.id]) || null;
+    var sh = L ? L.shares : (co.shares || 0);
+    co.price = last;
+    if (inst.changePct != null) co.changePct = inst.changePct;
+    co.mktCap = round2(last * sh);
+    return last;
+  }
+
+  function hasBoardPower(S, co) {
+    var st = CO.stake(S, co.id);
+    if (st.seats >= 1 || st.control) return { ok: true };
+    return { ok: false, why: '无董事会席位' };
+  }
+
+  /* ---------- 公司 API ---------- */
+  var CO = {};
+
+  CO.ensure = function (S) {
+    if (!S) return S;
+    if (!S.companyLedger) S.companyLedger = {};
+    if (!S.board) S.board = {};
+    var list = S.companies || [];
+    for (var i = 0; i < list.length; i++) {
+      ensureLedger(S, list[i]);
+      ensureBoard(S, list[i]);
+    }
+    return S;
+  };
+  CO.init = CO.ensure;
+  CO.find = findCompany;
+  CO.countryStability = countryStability;
+  CO.finParams = function (S, id) {
+    var co = findCompany(S, id);
+    if (!co) return null;
+    var L = ensureLedger(S, co);
+    return finParams(co, L);
+  };
+
+  CO.stake = function (S, id) {
+    var co = findCompany(S, id);
+    if (!co) return { shares: 0, pct: 0, seats: 0, control: false };
+    var L = ensureLedger(S, co), B = ensureBoard(S, co);
+    var p = finParams(co, L);
+    var held = heldQty(S, co);
+    var pctRaw = L.shares > 0 ? held / L.shares : 0;
+    var baseSeats = 0;
+    for (var t = 0; t < p.seatThresholds.length; t++) {
+      if (pctRaw >= p.seatThresholds[t] - 1e-12) baseSeats++;
+    }
+    var day = (S.clock && S.clock.day) || 0;
+    var proxySeat = (B.proxyUntil && day < B.proxyUntil) ? 1 : 0;
+    var seats = baseSeats + proxySeat;
+    if (seats > p.boardSeats) seats = p.boardSeats;
+    return {
+      shares: held, pct: round4(pctRaw), baseSeats: baseSeats, proxySeat: proxySeat,
+      seats: seats, control: pctRaw >= p.controlThreshold - 1e-12
+    };
+  };
+
+  CO.detail = function (S, id) {
+    var co = findCompany(S, id);
+    if (!co) return null;
+    var L = ensureLedger(S, co), B = ensureBoard(S, co), p = finParams(co, L);
+    var inst = instOf(S, co);
+    var price = priceOf(S, co);
+    var st = CO.stake(S, co.id);
+    var ctry = countryOf(S, co.countryId);
+    var lastQ = L.quarters.length ? L.quarters[L.quarters.length - 1] : null;
+    return {
+      id: co.id, name: co.name, sym: symOf(co), ticker: co.ticker || symOf(co), instrumentId: co.instrumentId || symOf(co),
+      countryId: co.countryId, countryName: ctry ? ctry.name : (co.countryId || ''),
+      sector: co.sector, ceo: co.ceo, desc: co.desc || '',
+      price: price, changePct: inst ? inst.changePct : (co.changePct || 0),
+      mktCap: round2(price * L.shares), shares: L.shares,
+      ledger: {
+        shares: L.shares, cash: L.cash, debt: L.debt, equity: L.equity,
+        quarters: L.quarters.slice(), dividends: L.dividends.slice(), buybacks: L.buybacks.slice(), issues: L.issues.slice(),
+        payoutRatio: L.payoutRatio, taxRate: L.taxRate,
+        period: { revenue: L.period.revenue, opex: L.period.opex, dayStart: L.period.dayStart }
+      },
+      quarters: L.quarters, dividends: L.dividends, buybacks: L.buybacks, issues: L.issues,
+      cash: L.cash, debt: L.debt, equity: L.equity,
+      lastQuarter: lastQ,
+      eps: lastQ ? lastQ.eps : null,
+      revenue: lastQ ? lastQ.revenue : 0,
+      opex: lastQ ? lastQ.opex : 0,
+      tax: lastQ ? lastQ.tax : 0,
+      netIncome: lastQ ? lastQ.netIncome : 0,
+      revenueBase: p.revenueBase, costRatio: p.costRatio, taxRate: p.taxRate, payoutRatio: p.payoutRatio,
+      stake: st,
+      board: { seats: B.seats, playerSeats: st.seats, lastActionDay: B.lastActionDay, proxyUntil: B.proxyUntil, proposals: B.proposals.slice() }
+    };
+  };
+
+  CO.list = function (S) {
+    var out = [];
+    var list = (S && S.companies) || [];
+    for (var i = 0; i < list.length; i++) out.push(CO.detail(S, list[i].id));
+    return out;
+  };
+
+  CO.ledger = function (S, id) {
+    var co = findCompany(S, id);
+    if (!co) return null;
+    var L = ensureLedger(S, co);
+    return JSON.parse(JSON.stringify(L));
+  };
+
+  CO.dividend = function (S, id, perShare) {
+    var co = findCompany(S, id);
+    if (!co) return { ok: false, why: '公司不存在' };
+    var auth = hasBoardPower(S, co);
+    if (!auth.ok) return auth;
+    var L = ensureLedger(S, co);
+    var ps = Number(perShare);
+    if (!(ps > 0) || !isFinite(ps)) return { ok: false, why: '每股股息无效' };
+    ps = round6(ps);
+    if (!(ps > 0)) return { ok: false, why: '每股股息无效' };
+    var total = round2(ps * L.shares);
+    if (total <= 0) return { ok: false, why: '每股股息无效' };
+    if (total > L.cash + 1e-9) return { ok: false, why: '现金不足' };
+    L.cash = round2(L.cash - total);
+    L.equity = round2(L.equity - total);
+    var day = (S.clock && S.clock.day) || 0;
+    var rec = { day: day, perShare: ps, total: total };
+    L.dividends.push(rec);
+    if (L.dividends.length > 100) L.dividends.shift();
+    var held = heldQty(S, co);
+    var paid = round2(held * ps);
+    if (paid > 0) {
+      S.cash = round2((S.cash || 0) + paid);
+      if (!S.stats) S.stats = {};
+      S.stats.dividends = round2((S.stats.dividends || 0) + paid);
+      if (!S.ledger) S.ledger = {};
+      S.ledger.dividendNet = round2((S.ledger.dividendNet || 0) + paid);
+    }
+    var newPrice = applyImpact(S, co, -0.01);
+    if (MC.events) MC.events.log(S, 'company', 'info', co.name + ' 董事会派息 ' + ps + '/股（合计 ' + total + '，你获 ' + paid + '）', paid, { refId: co.id, sym: symOf(co) });
+    return { ok: true, why: null, perShare: ps, total: total, paid: paid, shares: L.shares, price: newPrice };
+  };
+
+  function buybackCore(S, co, qty, ai) {
+    var L = ensureLedger(S, co);
+    var price = priceOf(S, co);
+    var q = Math.floor(Number(qty) || 0);
+    if (!(q > 0) || q > L.shares) return { ok: false, why: '数量无效' };
+    var cost = round2(q * price);
+    if (cost <= 0) return { ok: false, why: '数量无效' };
+    if (cost > L.cash + 1e-9) return { ok: false, why: '现金不足' };
+    L.cash = round2(L.cash - cost);
+    L.shares = L.shares - q;
+    co.shares = L.shares;
+    var day = (S.clock && S.clock.day) || 0;
+    var rec = { day: day, shares: q, price: price, cost: cost, ai: !!ai };
+    L.buybacks.push(rec);
+    if (L.buybacks.length > 100) L.buybacks.shift();
+    var newPrice = applyImpact(S, co, 0.015);
+    if (MC.events) MC.events.log(S, 'company', ai ? 'info' : 'warn', co.name + (ai ? ' 启动回购 ' : ' 董事会回购 ') + q + ' 股（均价 ' + price + '），股价 +1.5%', 0, { refId: co.id, sym: symOf(co) });
+    return { ok: true, why: null, qty: q, cost: cost, shares: L.shares, price: newPrice, priceImpact: 0.015 };
+  }
+
+  CO.buyback = function (S, id, qty) {
+    var co = findCompany(S, id);
+    if (!co) return { ok: false, why: '公司不存在' };
+    var auth = hasBoardPower(S, co);
+    if (!auth.ok) return auth;
+    return buybackCore(S, co, qty, false);
+  };
+
+  CO.issue = function (S, id, qty) {
+    var co = findCompany(S, id);
+    if (!co) return { ok: false, why: '公司不存在' };
+    var auth = hasBoardPower(S, co);
+    if (!auth.ok) return auth;
+    var L = ensureLedger(S, co);
+    var q = Math.floor(Number(qty) || 0);
+    if (!(q > 0)) return { ok: false, why: '数量无效' };
+    var price = priceOf(S, co);
+    if (!(price > 0)) return { ok: false, why: '价格无效' };
+    var proceeds = round2(q * price);
+    L.shares = L.shares + q;
+    co.shares = L.shares;
+    L.cash = round2(L.cash + proceeds);
+    L.equity = round2(L.equity + proceeds);
+    if (!Array.isArray(L.issues)) L.issues = [];
+    var day = (S.clock && S.clock.day) || 0;
+    L.issues.push({ day: day, shares: q, price: price, proceeds: proceeds });
+    if (L.issues.length > 100) L.issues.shift();
+    var newPrice = applyImpact(S, co, -0.02);
+    if (MC.events) MC.events.log(S, 'company', 'warn', co.name + ' 增发 ' + q + ' 股（募资 ' + proceeds + '），股价 -2%', 0, { refId: co.id, sym: symOf(co) });
+    return { ok: true, why: null, qty: q, proceeds: proceeds, shares: L.shares, price: newPrice, priceImpact: -0.02 };
+  };
+
+  function closeQuarter(S, co, L, p, day) {
+    var rev = round2(L.period.revenue);
+    var opex = round2(L.period.opex);
+    var base = rev - opex;
+    var tax = base > 0 ? round2(base * p.taxRate) : 0;
+    var net = round2(base - tax);
+    L.cash = round2(L.cash + net);
+    L.equity = round2(L.equity + net);
+    var q = {
+      dayStart: L.period.dayStart != null ? L.period.dayStart : (day - p.quarterDays + 1),
+      dayEnd: day,
+      revenue: rev, opex: opex, tax: tax, netIncome: net,
+      eps: round6(L.shares > 0 ? net / L.shares : 0),
+      cash: L.cash, debt: L.debt, equity: L.equity
+    };
+    L.quarters.push(q);
+    if (L.quarters.length > 40) L.quarters.shift();
+    L.period = { revenue: 0, opex: 0, dayStart: day + 1 };
+    if (MC.events) MC.events.log(S, 'company', 'info', co.name + ' 季度业绩：收入 ' + rev + '，净利 ' + net + '，EPS ' + q.eps + '（第 ' + day + ' 天）', 0, { refId: co.id, sym: symOf(co) });
+    return q;
+  }
+
+  /* 每日结算：累计收入/opex；季末生成季度并派息（AI 公司自动） */
+  CO.dailyAccrue = function (S) {
+    var out = { quarters: [], dividends: [] };
+    if (!S || !S.companies) return out;
+    var day = (S.clock && S.clock.day) || 0;
+    for (var i = 0; i < S.companies.length; i++) {
+      var co = S.companies[i];
+      var L = ensureLedger(S, co);
+      var p = finParams(co, L);
+      var sent = 0;
+      if (MC.events && MC.events.sentimentOf) sent = clamp(MC.events.sentimentOf(S, co.sym), -1, 1);
+      var stability = countryStability(S, co.countryId);
+      var cf = clamp(0.9 + 0.2 * stability, 0.9, 1.1);
+      var rev = Math.max(0, p.revenueBase * (0.85 + 0.30 * sent) * cf);
+      var opex = rev * p.costRatio;
+      if (!L.period) L.period = { revenue: 0, opex: 0, dayStart: day };
+      L.period.revenue = round2(L.period.revenue + rev);
+      L.period.opex = round2(L.period.opex + opex);
+      if (day > 0 && day % p.quarterDays === 0) {
+        var q = closeQuarter(S, co, L, p, day);
+        out.quarters.push({ id: co.id, sym: symOf(co), quarter: q });
+        if (q.netIncome > 0 && p.payoutRatio > 0) {
+          var total = q.netIncome * p.payoutRatio;
+          var ps = L.shares > 0 ? total / L.shares : 0;
+          if (ps > 0) {
+            var rec = { day: day, perShare: round6(ps), total: round2(total) };
+            L.dividends.push(rec);
+            if (L.dividends.length > 100) L.dividends.shift();
+            L.cash = round2(L.cash - rec.total);
+            L.equity = round2(L.equity - rec.total);
+            var held = heldQty(S, co);
+            var paid = round2(held * ps);
+            if (paid > 0) {
+              S.cash = round2((S.cash || 0) + paid);
+              if (!S.stats) S.stats = {};
+              S.stats.dividends = round2((S.stats.dividends || 0) + paid);
+              if (!S.ledger) S.ledger = {};
+              S.ledger.dividendNet = round2((S.ledger.dividendNet || 0) + paid);
+            }
+            var sym = symOf(co);
+            if (MC.events) MC.events.log(S, 'company', 'info', co.name + ' 季度派息：每股 ' + rec.perShare + '（合计 ' + rec.total + '，你获 ' + paid + '）', paid, { refId: co.id, sym: sym });
+            out.dividends.push({ id: co.id, sym: sym, day: day, perShare: rec.perShare, total: rec.total, paid: paid });
+          }
+        }
+      }
+    }
+    return out;
+  };
+
+  /* AI 公司随机回购（确定性哈希 PRNG，不消耗 S.rng） */
+  CO.aiTick = function (S) {
+    var out = [];
+    if (!S || !S.companies) return out;
+    var day = (S.clock && S.clock.day) || 0;
+    var seed = (S.seed == null ? 20261214 : S.seed) >>> 0;
+    for (var i = 0; i < S.companies.length; i++) {
+      var co = S.companies[i];
+      var L = ensureLedger(S, co);
+      var r = detRand(seed, day * 131 + i, 17);
+      if (r >= 0.04) continue;
+      var frac = 0.001 + detRand(seed, day * 131 + i, 29) * 0.002;
+      var price = priceOf(S, co);
+      if (!(price > 0)) continue;
+      /* 现金约束：单次回购不超过公司现金的 25%，数量按可负担规模收敛（保证 AI 回购在正常现金流下可发生） */
+      var maxQ = Math.floor((L.cash * 0.25) / price);
+      if (maxQ < 1) continue;
+      var qty = Math.floor(L.shares * frac);
+      if (qty < 1) qty = 1;
+      if (qty > maxQ) qty = maxQ;
+      var cost = round2(qty * price);
+      if (cost <= 0 || cost > L.cash * 0.25 + 1e-6) continue;
+      var res = buybackCore(S, co, qty, true);
+      if (res.ok) {
+        var B = ensureBoard(S, co);
+        pushProposal(B, { day: day, type: 'buyback', by: 'ai', qty: qty, price: price, cost: cost });
+        out.push({ id: co.id, sym: symOf(co), qty: qty, cost: cost, shares: res.shares });
+      }
+    }
+    return out;
+  };
+
+  /* ---------- 董事会 API ---------- */
+  var BD = {};
+
+  BD.overview = function (S, id) {
+    var co = findCompany(S, id);
+    if (!co) return null;
+    var L = ensureLedger(S, co), B = ensureBoard(S, co), p = finParams(co, L);
+    var st = CO.stake(S, co.id);
+    var day = (S.clock && S.clock.day) || 0;
+    var price = priceOf(S, co);
+    return {
+      id: co.id, name: co.name, sym: symOf(co),
+      seats: B.seats, stakePct: st.pct, playerSeats: st.seats,
+      ownershipSeats: st.baseSeats, proxySeat: st.proxySeat,
+      control: st.control, thresholds: p.seatThresholds.slice(),
+      controlThreshold: p.controlThreshold, canControl: st.control,
+      lastActionDay: B.lastActionDay || 0, proxyUntil: B.proxyUntil || 0,
+      proxyActive: !!(B.proxyUntil && day < B.proxyUntil),
+      proposals: B.proposals.slice(),
+      price: price, mktCap: round2(price * L.shares)
+    };
+  };
+
+  BD.tenderOffer = function (S, id, targetPct, price) {
+    var co = findCompany(S, id);
+    if (!co) return { ok: false, why: '公司不存在' };
+    var L = ensureLedger(S, co), B = ensureBoard(S, co);
+    var inst = instOf(S, co);
+    if (!inst) return { ok: false, why: '标的不存在' };
+    var tp = Number(targetPct);
+    if (!(tp > 0) || !isFinite(tp)) return { ok: false, why: '目标比例无效' };
+    if (tp > 0.40 + 1e-12) return { ok: false, why: '超过单次要约上限' };
+    var cur = Number(inst.last) || Number(co.price) || 0;
+    var px = Number(price);
+    if (!(px > 0) || px < cur * 1.05 - 1e-9) return { ok: false, why: '要约价过低' };
+    var qty = Math.floor(L.shares * tp + 1e-9);
+    if (qty < 1) return { ok: false, why: '目标比例无效' };
+    var cost = round2(qty * px);
+    if (cost > (S.cash || 0) + 1e-9) return { ok: false, why: '现金不足' };
+    var fill = null;
+    if (MC.trade && MC.trade.applyFill) {
+      fill = MC.trade.applyFill(S, inst, 'buy', qty, px, (S.clock && S.clock.hour) || 0, null);
+    } else {
+      return { ok: false, why: '交易模块不可用' };
+    }
+    if (!fill) return { ok: false, why: '交易失败' };
+    var day = (S.clock && S.clock.day) || 0;
+    var rnd = (MC.rng && MC.rng.next) ? MC.rng.next(S) : 0.5;
+    var move = 0.01 + 0.01 * rnd;
+    var newPrice = applyImpact(S, co, move);
+    var avgPrice = fill.price != null ? fill.price : px;
+    var rec = {
+      day: day, type: 'tender', targetPct: tp, price: px, avgPrice: avgPrice,
+      qty: qty, cost: cost, newPrice: newPrice, pctMove: round4(move)
+    };
+    pushProposal(B, rec);
+    B.lastActionDay = day;
+    var st = CO.stake(S, co.id);
+    if (MC.events) MC.events.log(S, 'company', 'warn', co.name + ' 要约收购：以 ' + px + ' 买入 ' + qty + ' 股（' + round2(tp * 100) + '% 流通盘），持股升至 ' + round2(st.pct * 100) + '%', 0, { refId: co.id, sym: symOf(co) });
+    return {
+      ok: true, why: null, qty: qty, price: px, avgPrice: avgPrice, cost: cost,
+      shares: st.shares, pct: st.pct, newPrice: newPrice, proposal: rec
+    };
+  };
+
+  BD.proxyFight = function (S, id) {
+    var co = findCompany(S, id);
+    if (!co) return { ok: false, why: '公司不存在' };
+    var L = ensureLedger(S, co), B = ensureBoard(S, co);
+    var st = CO.stake(S, co.id);
+    var price = priceOf(S, co);
+    var cost = Math.max(2000, round2(price * L.shares * 0.02));
+    if ((S.cash || 0) < cost - 1e-9) return { ok: false, why: '现金不足', cost: cost };
+    S.cash = round2((S.cash || 0) - cost);
+    var sent = 0;
+    if (MC.events && MC.events.sentimentOf) sent = MC.events.sentimentOf(S, co.sym) || 0;
+    var rate = clamp(0.25 + st.pct * 2 + (sent > 0 ? 0.1 : 0), 0, 0.85);
+    var success = (MC.rng && MC.rng.chance) ? MC.rng.chance(S, rate) : false;
+    var day = (S.clock && S.clock.day) || 0;
+    var proxyUntil = B.proxyUntil || 0;
+    if (success) {
+      B.proxyUntil = day + 90;
+      proxyUntil = B.proxyUntil;
+    }
+    B.lastActionDay = day;
+    var rec = {
+      day: day, type: 'proxy', success: success, rate: round4(rate), cost: cost,
+      proxyUntil: success ? B.proxyUntil : 0, stakePct: st.pct
+    };
+    pushProposal(B, rec);
+    if (MC.events) MC.events.log(S, 'company', success ? 'warn' : 'info', co.name + ' 代理权争夺' + (success ? '成功，获得 1 个临时席位至第 ' + B.proxyUntil + ' 天' : '失败') + '（花费 ' + cost + '，成功率 ' + round2(rate * 100) + '%）', 0, { refId: co.id, sym: symOf(co) });
+    return {
+      ok: true, why: success ? null : '代理权争夺失败', success: success,
+      rate: round4(rate), cost: cost, proxyUntil: success ? B.proxyUntil : 0,
+      stakePct: st.pct, proposal: rec
+    };
+  };
+
+  BD.propose = function (S, id, type, opts) {
+    var o = opts || {};
+    var co = findCompany(S, id);
+    if (!co) return { ok: false, why: '公司不存在', effect: null };
+    var auth = hasBoardPower(S, co);
+    if (!auth.ok) return { ok: false, why: auth.why, effect: null };
+    var L = ensureLedger(S, co), B = ensureBoard(S, co), p = finParams(co, L);
+    var day = (S.clock && S.clock.day) || 0;
+    var res, rec, effect, label;
+    if (type === 'payout') {
+      var ps = Number(o.perShare);
+      if (!(ps > 0) && o.amount != null) ps = Number(o.amount) / L.shares;
+      if (!(ps > 0) && o.total != null) ps = Number(o.total) / L.shares;
+      if (!(ps > 0)) {
+        var lastQ = L.quarters.length ? L.quarters[L.quarters.length - 1] : null;
+        if (lastQ && lastQ.netIncome > 0 && p.payoutRatio > 0) ps = (lastQ.netIncome * p.payoutRatio) / L.shares;
+      }
+      res = CO.dividend(S, co.id, ps);
+      if (!res.ok) return { ok: false, why: res.why || '议案未通过', effect: null };
+      rec = { day: day, type: 'payout', by: 'player', perShare: res.perShare, total: res.total, ok: true };
+      effect = { type: 'payout', perShare: res.perShare, total: res.total, paid: res.paid, price: res.price };
+      label = '派息 ' + res.perShare + '/股（合计 ' + res.total + '）';
+    } else if (type === 'buyback') {
+      var qb = o.qty != null ? Number(o.qty) : (o.pct != null ? Math.floor(L.shares * Number(o.pct)) : Math.floor(L.shares * 0.01));
+      if (qb < 1) qb = 1;
+      res = CO.buyback(S, co.id, qb);
+      if (!res.ok) return { ok: false, why: res.why || '议案未通过', effect: null };
+      rec = { day: day, type: 'buyback', by: 'player', qty: res.qty, cost: res.cost, ok: true };
+      effect = { type: 'buyback', qty: res.qty, cost: res.cost, shares: res.shares, price: res.price };
+      label = '回购 ' + res.qty + ' 股（花费 ' + res.cost + '）';
+    } else if (type === 'issue') {
+      var qi = o.qty != null ? Number(o.qty) : (o.pct != null ? Math.floor(L.shares * Number(o.pct)) : Math.floor(L.shares * 0.01));
+      if (qi < 1) qi = 1;
+      res = CO.issue(S, co.id, qi);
+      if (!res.ok) return { ok: false, why: res.why || '议案未通过', effect: null };
+      rec = { day: day, type: 'issue', by: 'player', qty: res.qty, proceeds: res.proceeds, ok: true };
+      effect = { type: 'issue', qty: res.qty, proceeds: res.proceeds, shares: res.shares, price: res.price };
+      label = '增发 ' + res.qty + ' 股（募资 ' + res.proceeds + '）';
+    } else {
+      return { ok: false, why: '未知议案', effect: null };
+    }
+    pushProposal(B, rec);
+    B.lastActionDay = day;
+    if (MC.events) MC.events.log(S, 'company', 'info', co.name + ' 董事会通过议案：' + label, 0, { refId: co.id, sym: symOf(co) });
+    return { ok: true, why: null, type: type, effect: effect, proposal: rec };
+  };
+
+  root.MC.company = CO;
+  root.MC.board = BD;
   root.MC.finance = NS;
   if (typeof module !== 'undefined' && module.exports) module.exports = NS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
