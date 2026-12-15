@@ -386,3 +386,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\EndfieldMC\build\build.ps
 ### 8. 与 v0.2.0 差异摘要
 
 - 展示版本 0.3.0；Android `versionCode 2001→3001`；产物名 0.3.0；外壳由左侧 rail 13 页改为顶栏 10 组 `data-nav` + 16 个 `#mc-page-*`（新增公司账本/股权/运营/新闻中心）；`chart.js` v2（20,406→64,045 B）；docs 11→13；`verify.ps1` 55→61 项；`asar-check.js` 18→26 项（壳文件改为 asar 根 `main.js`/`preload.js`/`package.json`）；verify 冒烟隔离已保存窗口设置；theme-notes §13.5/§13.8 旧口径修正。
+
+---
+
+### 9. v0.4.0 K 线系统 v3 打包记录（2026-12-15）
+
+- 版本：展示版本 0.4.0；Android ersionCode 3001→4001、ersionName 0.4.0；desktop package.json 0.4.0 / main.js APP_VER 0.4.0；存档命名空间仍  .1.0-exp。
+- 载荷变化：pp/js/kline-engine.js（KlineEngine 1.0.0 模板移植，59 KB）新增，pp/js/chart.js 重写为 MCChart v3 适配层（37 KB）；脚本 16→17（uild.ps1/erify.ps1/sar-check.js 同口径）；docs 13→14（新增 docs/v0.4-kline-v3.md）。
+- 校验（原文）：chart-helper.js PASS 114 / FAIL 0；mc-engine.test.js PASS 426 / FAIL 0；mc-ui.js ALL OK 285 checks；	est/ui.html 31/31；uild/build.ps1 退出 0，erify.ps1 PASS 63/63（APK badging ersionCode='4001' / ersionName='0.4.0'；asar 17 脚本 + kline-engine.js；Portable 冒烟起窗；零权限；无 sw.js）。
+- 产物：elease\BAKER-TALOS-0.4.0.apk（3,090,442 B）、elease\TalosTerminal-Setup-0.4.0.exe（83,760,467 B）、elease\TalosTerminal-Portable-0.4.0.exe（83,540,635 B）、elease\SHA256-0.4.0.txt（三行哈希）。哈希见该文件（先落本文再重打，避免包内外不一致）。
+- 已知限制：K 线 v3 的自适应/全幅只切视图宽窄，不切 y 轴算法（模板 y 轴始终可见区自适应）；视图缩放/平移切周期或换标的复位；模板 createPanel 未使用；高 DPI 下内存随窗口尺寸增长。
